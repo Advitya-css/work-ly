@@ -37,10 +37,10 @@ export function LandingFaq() {
   return (
     <section aria-labelledby="faq-heading" className="px-4 pb-20 sm:px-6">
       <div className="mx-auto max-w-2xl">
-        <h2 id="faq-heading" className="text-center text-3xl font-semibold tracking-tight text-foreground">
+        <h2 id="faq-heading" className="text-center text-balance font-display text-[32px] font-extrabold leading-tight tracking-[-0.015em] text-foreground sm:text-[40px]">
           Before you paste your resume
         </h2>
-        <div className="mt-8 flex flex-col divide-y divide-border rounded-2xl border border-border bg-card">
+        <div className="mt-10 flex flex-col divide-y divide-border rounded-3xl border border-b-[3px] border-border bg-card">
           {faq.map((f) => (
             <details key={f.q} className="group px-5 py-4 sm:px-6">
               <summary className="flex cursor-pointer list-none items-center justify-between gap-4 text-[15.5px] font-medium text-foreground [&::-webkit-details-marker]:hidden">

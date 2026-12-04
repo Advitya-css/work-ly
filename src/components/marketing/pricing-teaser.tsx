@@ -36,7 +36,7 @@ export function PricingTeaser({ offer }: { offer: PublicFoundingOffer | null }) 
     <section aria-labelledby="price-heading" className="px-4 py-20 sm:px-6 sm:py-24">
       <div className="mx-auto max-w-4xl">
         <div className="mx-auto max-w-2xl text-center">
-          <h2 id="price-heading" className="text-balance text-3xl font-semibold tracking-tight text-foreground sm:text-4xl">
+          <h2 id="price-heading" className="text-balance font-display text-[32px] font-extrabold leading-tight tracking-[-0.015em] text-foreground sm:text-[40px]">
             Free to find out. Pro when you&apos;re applying.
           </h2>
           <p className="mt-3 text-balance text-lg text-muted-foreground">
@@ -44,11 +44,11 @@ export function PricingTeaser({ offer }: { offer: PublicFoundingOffer | null }) 
           </p>
         </div>
 
-        <div className="mt-10 grid gap-5 md:grid-cols-2">
-          <div className="flex flex-col gap-5 rounded-2xl border border-border bg-card p-6 sm:p-7">
+        <div className="mt-12 grid items-start gap-5 md:grid-cols-2">
+          <div className="flex flex-col gap-5 rounded-3xl border border-b-[3px] border-border bg-card p-6 sm:p-7">
             <div>
-              <h3 className="text-lg font-semibold text-foreground">Free</h3>
-              <p className="mt-1 text-3xl font-semibold tracking-tight text-foreground">$0</p>
+              <h3 className="font-display text-[20px] font-extrabold text-foreground">Free</h3>
+              <p className="mt-1 font-display text-[36px] font-extrabold tracking-tight text-foreground">$0</p>
               <p className="mt-1 text-sm text-muted-foreground">No card. Start with one check, no account.</p>
             </div>
             <ul className="flex flex-col gap-2.5">
@@ -59,16 +59,16 @@ export function PricingTeaser({ offer }: { offer: PublicFoundingOffer | null }) 
                 </li>
               ))}
             </ul>
-            <Button asChild variant="outline" size="lg" className="mt-auto">
+            <Button asChild variant="chunkyOutline" size="xl" className="mt-2">
               <Link href="#check">Check a job, free</Link>
             </Button>
           </div>
 
-          <div className="relative flex flex-col gap-5 rounded-2xl border-2 border-primary bg-card p-6 shadow-[0_24px_60px_-30px_rgb(122_46_85/0.5)] sm:p-7">
+          <div className="relative flex flex-col gap-5 rounded-3xl border-2 border-b-4 border-primary bg-card p-6 sm:p-7">
             <div>
-              <h3 className="text-lg font-semibold text-foreground">Pro</h3>
+              <h3 className="font-display text-[20px] font-extrabold text-foreground">Pro</h3>
               <p className="mt-1 flex flex-wrap items-baseline gap-x-2 text-foreground">
-                <span className="text-3xl font-semibold tracking-tight">{pass.price}</span>
+                <span className="font-display text-[36px] font-extrabold tracking-tight">{pass.price}</span>
                 <span className="text-sm text-muted-foreground">for 3 months, paid once</span>
               </p>
               <p className="mt-1 text-sm text-muted-foreground">
@@ -88,8 +88,8 @@ export function PricingTeaser({ offer }: { offer: PublicFoundingOffer | null }) 
                 </li>
               ))}
             </ul>
-            <div className="mt-auto flex flex-col gap-2">
-              <Button asChild size="lg" className="gap-2">
+            <div className="mt-2 flex flex-col gap-2.5">
+              <Button asChild variant="chunky" size="xl" className="gap-2">
                 <Link href="/pricing">
                   See Pro plans
                   <ArrowRight className="size-4" />

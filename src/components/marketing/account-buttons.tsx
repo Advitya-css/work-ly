@@ -41,7 +41,7 @@ export function AccountButtons({ startLabel = "Start free", shortStartLabel = "S
       <Button asChild variant="ghost" size="sm">
         <Link href="/login">Sign in</Link>
       </Button>
-      <Button asChild size="sm">
+      <Button asChild variant="chunky" size="sm" className="h-9 rounded-xl px-4 text-[14px]">
         <Link href="/signup">
           <span className="hidden sm:inline">{startLabel}</span>
           <span className="inline sm:hidden">{shortStartLabel}</span>

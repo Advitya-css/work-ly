@@ -12,7 +12,7 @@ import type { PublicSale } from "@/lib/payments/sale-core";
  */
 export function Hero({ offer, sale = null }: { offer: PublicFoundingOffer | null; sale?: PublicSale | null }) {
   return (
-    <section className="relative overflow-hidden px-4 pb-16 pt-8 sm:px-6 sm:pt-10">
+    <section className="relative overflow-hidden px-4 pb-20 pt-10 sm:px-6 sm:pt-14">
       <div
         aria-hidden
         className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[620px] bg-[radial-gradient(ellipse_60%_50%_at_50%_0%,var(--accent),transparent)] opacity-80"
@@ -26,12 +26,12 @@ export function Hero({ offer, sale = null }: { offer: PublicFoundingOffer | null
             ) : (
               <FoundingBanner offer={offer} className="mb-5" />
             )}
-            <h1 className="text-balance text-[34px] font-semibold leading-[1.08] tracking-tight text-foreground sm:text-[52px]">
+            <h1 className="text-balance font-display text-[38px] font-extrabold leading-[1.05] tracking-[-0.02em] text-foreground sm:text-[50px] xl:text-[54px]">
               Apply to fewer jobs.
               <br />
               <span className="text-primary">Get more yeses.</span>
             </h1>
-            <p className="mt-4 max-w-xl text-pretty text-[17px] leading-relaxed text-muted-foreground">
+            <p className="mt-5 max-w-xl text-pretty text-[18px] leading-relaxed text-muted-foreground">
               Paste a job and your resume. Work-ly tells you straight whether to{" "}
               <strong className="font-semibold text-foreground">apply, stretch or skip</strong>, and proves it with lines
               from your own resume.

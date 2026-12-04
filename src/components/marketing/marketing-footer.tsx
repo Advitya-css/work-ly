@@ -60,14 +60,11 @@ export function MarketingFooter() {
             AI career software for job seekers, and for the coaches and programs that support them. Work-ly doesn&apos;t
             charge employers, sell job listings or run ads.
           </p>
-          <p className="text-xs leading-relaxed text-muted-foreground">
-            Operated by {BUSINESS.operator}, sole proprietor, {BUSINESS.country}.
-            {BUSINESS.address ? <><br />{BUSINESS.address}</> : null}
-            <br />
-            <a href={`mailto:${BUSINESS.supportEmail}`} className="underline-offset-4 hover:text-foreground hover:underline">
-              {BUSINESS.supportEmail}
-            </a>
-          </p>
+          {/* Who runs Work-ly, with the postal address, is on Contact, About
+              and the Terms, where the law and a careful buyer look for it. */}
+          <a href={`mailto:${BUSINESS.supportEmail}`} className="w-fit text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">
+            {BUSINESS.supportEmail}
+          </a>
         </div>
         {GROUPS.map((group) => (
           <nav key={group.title} aria-label={group.title} className="flex flex-col gap-2 text-sm">

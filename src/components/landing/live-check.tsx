@@ -240,11 +240,11 @@ export function LiveCheck({ offer = null, heading = null }: { offer?: PublicFoun
     <div className={cn("mx-auto grid w-full gap-10 text-left", idle ? "max-w-6xl lg:grid-cols-[minmax(0,1fr)_minmax(0,1.02fr)] lg:items-start lg:gap-14" : "max-w-4xl")}>
       <div className="flex min-w-0 flex-col">
       {idle && heading}
-      <div id="check" className="scroll-mt-24 overflow-hidden rounded-2xl border border-border bg-card shadow-[0_1px_2px_rgb(28_26_25/0.05),0_16px_40px_-16px_rgb(122_46_85/0.18)]">
+      <div id="check" className="scroll-mt-24 overflow-hidden rounded-3xl border border-b-[3px] border-border bg-card">
         {idle && (
           <div className="flex flex-col">
             <label className="flex flex-col border-b border-border">
-              <span className="flex items-center justify-between px-5 pt-4 text-[11px] font-semibold uppercase tracking-wider text-primary">
+              <span className="flex items-center justify-between px-5 pt-4 font-display text-[13px] font-extrabold uppercase tracking-wider text-primary">
                 1 · The job
                 <span className="font-normal normal-case tracking-normal text-muted-foreground">{words(job)}</span>
               </span>
@@ -264,7 +264,7 @@ export function LiveCheck({ offer = null, heading = null }: { offer?: PublicFoun
               }}
             >
               <div className="flex items-center justify-between gap-3 px-5 pt-3.5">
-                <label htmlFor="check-resume" className="text-[11px] font-semibold uppercase tracking-wider text-primary">
+                <label htmlFor="check-resume" className="font-display text-[13px] font-extrabold uppercase tracking-wider text-primary">
                   2 · Your resume
                 </label>
                 <button
@@ -302,8 +302,8 @@ export function LiveCheck({ offer = null, heading = null }: { offer?: PublicFoun
                 </p>
               )}
             </div>
-            <div className="flex flex-col gap-2 border-t border-border bg-secondary/60 px-5 py-4">
-              <Button size="lg" onClick={run} disabled={reading} className="h-12 w-full gap-2 text-[15px]">
+            <div className="flex flex-col gap-2 border-t border-border bg-secondary/60 px-5 pb-5 pt-4">
+              <Button variant="chunky" size="xl" onClick={run} disabled={reading} className="w-full gap-2">
                 Should I apply?
                 <ArrowRight className="size-4" />
               </Button>
@@ -441,9 +441,14 @@ export function LiveCheck({ offer = null, heading = null }: { offer?: PublicFoun
         )}
       </div>
       {idle && (
-        <p className="mt-3 text-center text-xs text-muted-foreground lg:text-left">
-          Free · no signup · about 30 seconds
-        </p>
+        <ul className="mt-4 flex flex-wrap justify-center gap-x-5 gap-y-1.5 text-[13.5px] font-medium text-muted-foreground lg:justify-start">
+          {["Free", "No sign-up", "About 30 seconds"].map((t) => (
+            <li key={t} className="inline-flex items-center gap-1.5">
+              <CheckCircle2 className="size-4 text-success" aria-hidden />
+              {t}
+            </li>
+          ))}
+        </ul>
       )}
       </div>
       {idle && <ExampleVerdict />}
@@ -466,14 +471,14 @@ const KIT = [
 function ExampleVerdict() {
   const v = VERDICT[SAMPLE.recommendation ?? "APPLY"];
   return (
-    <div className="relative min-w-0 pt-10 lg:pt-12">
-      <div className="pointer-events-none absolute right-4 top-0 z-10 flex items-end gap-2" aria-hidden>
-        <span className="mb-5 rounded-2xl rounded-br-sm border border-border bg-card px-3 py-1.5 text-[13px] font-medium text-foreground shadow-sm">
-          This is what you get.
+    <div className="relative min-w-0 pt-20 lg:pt-16">
+      <div className="pointer-events-none absolute -top-6 right-2 z-10 flex items-end gap-2 sm:-top-8" aria-hidden>
+        <span className="mb-8 rounded-2xl rounded-br-sm border border-border bg-card px-3.5 py-1.5 font-display text-[14.5px] font-bold text-foreground">
+          This is what you get!
         </span>
-        <Image src="/workly-bot-face.png" alt="" width={84} height={84} className="size-16 object-contain drop-shadow-sm motion-safe:animate-[bob_3s_ease-in-out_infinite]" priority />
+        <Image src="/workly-bot-face.png" alt="" width={128} height={128} className="size-20 object-contain drop-shadow-md motion-safe:animate-[bob_3s_ease-in-out_infinite] sm:size-24" priority />
       </div>
-      <figure className="overflow-hidden rounded-2xl border border-border bg-card shadow-[0_1px_2px_rgb(28_26_25/0.05),0_24px_60px_-24px_rgb(122_46_85/0.28)]">
+      <figure className="overflow-hidden rounded-3xl border border-b-[3px] border-border bg-card">
         <figcaption className="flex flex-wrap items-center gap-x-2 border-b border-border bg-secondary/60 px-5 py-2.5 text-[11.5px] text-muted-foreground">
           <span className="font-semibold uppercase tracking-wider text-primary">Real example</span>
           <span>Data &amp; Analytics Engineer, checked against a sample resume</span>
@@ -481,7 +486,7 @@ function ExampleVerdict() {
         <div className="flex items-center gap-4 border-b border-border px-5 py-5">
           {SAMPLE.score != null && <Ring value={SAMPLE.score} tone={v.tone} />}
           <div className="flex min-w-0 flex-col gap-1">
-            <p className={cn("text-[34px] font-semibold leading-none tracking-[-0.04em]", v.tone)}>{v.word}</p>
+            <p className={cn("font-display text-[38px] font-extrabold leading-none tracking-[-0.02em]", v.tone)}>{v.word}</p>
             <p className="text-[13.5px] text-foreground/85">{v.line}</p>
           </div>
         </div>

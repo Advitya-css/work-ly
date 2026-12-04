@@ -60,6 +60,19 @@ const instrumentSerif = localFont({
   fallback: ["ui-serif", "Georgia", "serif"],
 });
 
+/**
+ * Nunito, for the public site's headings only. Rounded and heavy, it does
+ * for Work-ly what a rounded display face does for the friendliest global
+ * consumer apps: warm without looking homemade. Self-hosted like the rest.
+ */
+const nunito = localFont({
+  src: [{ path: "../../public/fonts/nunito-latin-wght-normal.woff2", style: "normal" }],
+  variable: "--font-nunito",
+  display: "swap",
+  weight: "200 1000",
+  fallback: ["ui-rounded", "ui-sans-serif", "system-ui", "sans-serif"],
+});
+
 export const metadata: Metadata = {
   title: {
     default: "Work-ly: apply to fewer jobs, get more yeses",
@@ -93,7 +106,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
     // reported normally.
     <html
       lang="en"
-      className={`${inter.variable} ${instrumentSerif.variable} h-full antialiased`}
+      className={`${inter.variable} ${instrumentSerif.variable} ${nunito.variable} h-full antialiased`}
       suppressHydrationWarning
     >
       <head>

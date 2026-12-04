@@ -32,23 +32,23 @@ export function TrustSection() {
   return (
     <section aria-labelledby="trust-heading" className="border-y border-border bg-secondary/50 px-4 py-20 sm:px-6">
       <div className="mx-auto max-w-5xl">
-        <h2 id="trust-heading" className="text-balance text-center text-3xl font-semibold tracking-tight text-foreground">
+        <h2 id="trust-heading" className="text-center text-balance font-display text-[32px] font-extrabold leading-tight tracking-[-0.015em] text-foreground sm:text-[40px]">
           Honest, even when the answer is no
         </h2>
         <ul className="mt-10 grid gap-8 sm:grid-cols-3">
           {POINTS.map((p) => (
             <li key={p.title} className="flex flex-col items-center gap-2 text-center sm:items-start sm:text-left">
-              <span className="flex size-10 items-center justify-center rounded-full bg-accent text-accent-foreground">
-                <p.icon className="size-5" aria-hidden />
+              <span className="flex size-12 items-center justify-center rounded-2xl bg-accent text-primary">
+                <p.icon className="size-6" aria-hidden />
               </span>
-              <h3 className="mt-1 font-semibold text-foreground">{p.title}</h3>
+              <h3 className="mt-2 font-display text-[18px] font-extrabold text-foreground">{p.title}</h3>
               <p className="text-[15px] leading-relaxed text-muted-foreground">{p.body}</p>
             </li>
           ))}
         </ul>
 
-        <figure className="mx-auto mt-14 flex max-w-3xl flex-col items-center gap-5 rounded-2xl border border-border bg-card p-6 sm:flex-row sm:items-start sm:gap-6 sm:p-8">
-          <Image src="/workly-bot-face.png" alt="" width={96} height={96} className="size-20 shrink-0 object-contain" />
+        <figure className="mx-auto mt-14 flex max-w-3xl flex-col items-center gap-5 rounded-3xl border border-b-[3px] border-border bg-card p-6 sm:flex-row sm:items-start sm:gap-6 sm:p-8">
+          <Image src="/workly-bot-face.png" alt="" width={96} height={96} className="size-20 shrink-0 object-contain motion-safe:animate-[bob_3s_ease-in-out_infinite]" />
           <div>
             <blockquote className="text-pretty text-[17px] leading-relaxed text-foreground">
               I built Work-ly after watching friends and family send hundreds of applications and hear nothing back. No
