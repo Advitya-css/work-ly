@@ -101,11 +101,11 @@ export function SettingsTabs({
         </TabsTrigger>
       </TabsList>
 
-      <TabsContent value="account" className="mt-0 flex flex-col gap-6">
+      <TabsContent value="account" className="mt-0 grid items-start gap-6 lg:grid-cols-2">
         {accountContent}
       </TabsContent>
 
-      <TabsContent value="preferences" className="mt-0 flex flex-col gap-6">
+      <TabsContent value="preferences" className="mt-0 flex max-w-3xl flex-col gap-6">
         {preferencesContent}
       </TabsContent>
 
@@ -113,7 +113,7 @@ export function SettingsTabs({
         {plansContent}
       </TabsContent>
 
-      <TabsContent value="privacy" className="mt-0 flex flex-col gap-6">
+      <TabsContent value="privacy" className="mt-0 flex max-w-3xl flex-col gap-6">
         {privacyContent}
       </TabsContent>
     </Tabs>

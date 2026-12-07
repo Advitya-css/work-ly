@@ -4,6 +4,7 @@ import { pool } from "@/lib/db/pool";
 import { runDiscovery } from "@/lib/discovery/run";
 import { screenTopDiscovered } from "@/lib/discovery/deep-screen";
 import { ensureDefaultSources } from "@/lib/discovery/default-sources";
+import { SEARCH_WINDOW, inLocalWindow, utcOffsetForPlace } from "@/lib/morning/time-zones";
 
 export const maxDuration = 300;
 export const dynamic = "force-dynamic";
@@ -47,19 +48,25 @@ export async function GET(req: Request) {
 
   try {
     const { rows } = await pool.query(
-      `SELECT u.id, MAX(r."startedAt") AS "lastRun"
+      `SELECT u.id, MAX(r."startedAt") AS "lastRun", MAX(cp.location) AS location
          FROM users u
          JOIN career_goals cg ON cg."userId" = u.id AND cg.status = 'ACTIVE' AND cg."primaryTargetRole" IS NOT NULL
+         LEFT JOIN career_profiles cp ON cp."userId" = u.id
          LEFT JOIN discovery_runs r ON r."userId" = u.id
         WHERE u."isPro" = true
           AND (u."proUntil" IS NULL OR u."proUntil" > now())
         GROUP BY u.id
        HAVING MAX(r."startedAt") IS NULL OR MAX(r."startedAt") < now() - interval '20 hours'
-        ORDER BY MAX(r."startedAt") ASC NULLS FIRST
-        LIMIT $1`,
-      [USERS_PER_RUN],
+        ORDER BY MAX(r."startedAt") ASC NULLS FIRST`,
     );
-    const userIds = rows.map((r) => r.id as string);
+    // Only the people for whom it's the small hours right now; the other
+    // runs of the day reach everyone else (lib/morning/time-zones).
+    // ?all=1 skips that, for running it by hand.
+    const everyone = new URL(req.url).searchParams.get("all") === "1";
+    const userIds = rows
+      .filter((r) => everyone || inLocalWindow(utcOffsetForPlace(r.location as string | null), SEARCH_WINDOW.from, SEARCH_WINDOW.to))
+      .slice(0, USERS_PER_RUN)
+      .map((r) => r.id as string);
 
     for (let i = 0; i < userIds.length; i += CONCURRENCY) {
       // Leave room for the last batch to finish inside the function limit.

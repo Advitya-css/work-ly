@@ -1,4 +1,5 @@
 import { fetchWithGuards, sourceDefaults, asString } from "@/lib/discovery/sources/base";
+import { countryCodeForPlace } from "@/lib/places";
 import { classifyEmploymentTypeFromText } from "@/lib/discovery/normalize";
 import type { IngestContext, JobSourceAdapter, RawListing } from "@/lib/discovery/types";
 
@@ -156,6 +157,32 @@ function textOf(value: unknown): string {
 }
 
 // --- JOBICY ---
+/** Jobicy's `geo` values for the countries Work-ly covers (it has no India filter). */
+const JOBICY_GEO: Record<string, string> = {
+  US: "usa", GB: "uk", CA: "canada", AU: "australia", NZ: "new-zealand", SG: "singapore", DE: "germany",
+  FR: "france", NL: "netherlands", IE: "ireland", ES: "spain", IT: "italy", PL: "poland", CH: "switzerland",
+  AT: "austria", BE: "belgium", PT: "portugal", SE: "sweden", DK: "denmark", AE: "uae", ZA: "south-africa",
+  BR: "brazil", MX: "mexico",
+};
+
+export function jobicyUrl(keyword: string, homeLocation: string | null | undefined, count = 50): string {
+  const params = new URLSearchParams({ count: String(count) });
+  if (keyword) params.set("tag", keyword);
+  const geo = JOBICY_GEO[countryCodeForPlace(homeLocation) ?? ""];
+  if (geo) params.set("geo", geo);
+  return `https://jobicy.com/api/v2/remote-jobs?${params.toString()}`;
+}
+
+/**
+ * The listing's title is this role: every meaningful word of the role is
+ * in it, in any order ("Data Analyst, Senior" is a Senior Data Analyst).
+ */
+export function titleMatchesRole(title: string, role: string): boolean {
+  const t = ` ${title.toLowerCase().replace(/[^a-z0-9+#]+/g, " ")} `;
+  const words = role.toLowerCase().replace(/[^a-z0-9+#]+/g, " ").split(" ").filter((w) => w.length > 1 && !["and", "of", "the", "for"].includes(w));
+  return words.length > 0 && words.every((w) => t.includes(` ${w} `) || t.includes(` ${w}s `));
+}
+
 export const jobicySource: JobSourceAdapter = {
   ...sourceDefaults,
   kind: "PUBLIC_JOB_BOARD",
@@ -165,17 +192,17 @@ export const jobicySource: JobSourceAdapter = {
   isConfigured() { return true; },
   async ingest(context: IngestContext): Promise<RawListing[]> {
     const keyword = context.query?.trim() || "";
-    const url = `https://jobicy.com/api/v2/remote-jobs?count=${Math.min(context.limit, 50)}`;
-    const body = await fetchWithGuards(url);
+    // Ask for the role and the country, not the newest 50 jobs in every
+    // field (which is what this did, and why it almost never found any).
+    const body = await fetchWithGuards(jobicyUrl(keyword, context.homeLocation, Math.min(context.limit, 50)));
     const parsed = JSON.parse(body);
     let jobs = parsed.jobs ?? [];
+    // Jobicy's tag search also matches descriptions, loosely; keep the
+    // listings whose title is this role, or whose field is what was asked
+    // for when the search is a field ("analytics") rather than a title.
     if (keyword) {
       const kw = keyword.toLowerCase();
-      jobs = jobs.filter((j: any) =>
-        textOf(j.jobTitle).toLowerCase().includes(kw) ||
-        textOf(j.companyName).toLowerCase().includes(kw) ||
-        textOf(j.jobIndustry).toLowerCase().includes(kw)
-      );
+      jobs = jobs.filter((j: any) => titleMatchesRole(textOf(j.jobTitle), keyword) || textOf(j.jobIndustry).toLowerCase().includes(kw));
     }
     jobs = jobs.filter((j: any) =>
       passesModeFilter([textOf(j.jobTitle), textOf(j.jobType), j.jobDescription].filter(Boolean).join(" \n "), context),

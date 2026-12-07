@@ -61,8 +61,11 @@ export default async function SettingsPage({
           ? "privacy"
           : "account";
 
+  // Full width like every other page; the tabs decide their own columns
+  // (settings-tabs.tsx). A 2xl column hugging the left edge left half the
+  // screen empty and squeezed the plan cards into one column.
   return (
-    <div className="flex max-w-2xl flex-col gap-6">
+    <div className="flex flex-col gap-6">
       <PageHeader title="Settings" description="Your account, preferences, pricing, and data." />
 
       <SettingsTabs

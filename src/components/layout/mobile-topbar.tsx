@@ -7,6 +7,7 @@ import { Menu } from "lucide-react";
 import { Logo } from "@/components/shared/logo";
 import { SidebarNav } from "@/components/layout/sidebar-nav";
 import { UserMenu } from "@/components/layout/user-menu";
+import { FeedbackButton } from "@/components/shared/feedback-button";
 import { ExitStudentModeButton } from "@/components/student/student-mode-buttons";
 import { Button } from "@/components/ui/button";
 import {
@@ -55,6 +56,7 @@ export function MobileTopbar({ user, student = false }: { user: AuthUser; studen
             </div>
             <div className="flex flex-col gap-1">
               <SidebarNav variant="secondary" student={student} onNavigate={() => setOpen(false)} />
+              {user.isPro && <FeedbackButton inline />}
               {student && <ExitStudentModeButton />}
             </div>
           </div>

@@ -79,7 +79,7 @@ export async function ensureDefaultSourcesAction() {
 export async function runDiscoveryAction(
   query?: string,
   options: { expandSearch?: boolean } = {},
-): Promise<{ error?: string; found?: number; upgradeRequired?: boolean; searchTermsUsed?: string[] }> {
+): Promise<{ error?: string; found?: number; rawFound?: number; upgradeRequired?: boolean; searchTermsUsed?: string[] }> {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
 
@@ -132,7 +132,7 @@ export async function runDiscoveryAction(
     // If it "completed" but didn't run any sources successfully, every single source must have thrown an error.
     return { error: "All active job sources failed to connect. Please try again shortly.", searchTermsUsed: run.searchTermsUsed };
   }
-  return { found: run.newJobs, searchTermsUsed: run.searchTermsUsed };
+  return { found: run.newJobs, rawFound: run.rawFound, searchTermsUsed: run.searchTermsUsed };
 }
 
 /**

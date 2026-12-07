@@ -5,6 +5,7 @@ import { prepareMorning } from "@/lib/morning/morning";
 import { MORNING_LOOKBACK_DAYS, MORNING_MIN_FIT, morningEmailSubject } from "@/lib/morning/morning-core";
 import { sendMorningEmail } from "@/lib/email";
 import { unsubscribePath } from "@/lib/lifecycle";
+import { WRITE_WINDOW, inLocalWindow, utcOffsetForPlace } from "@/lib/morning/time-zones";
 
 export const maxDuration = 300;
 export const dynamic = "force-dynamic";
@@ -55,7 +56,8 @@ export async function GET(req: Request) {
   try {
     const { rows } = await pool.query(
       `SELECT DISTINCT u.id, u.email, u.name,
-              EXISTS (SELECT 1 FROM rate_limits r WHERE r.key = 'email_optout:' || u.id) AS "optedOut"
+              EXISTS (SELECT 1 FROM rate_limits r WHERE r.key = 'email_optout:' || u.id) AS "optedOut",
+              (SELECT cp.location FROM career_profiles cp WHERE cp."userId" = u.id LIMIT 1) AS location
          FROM users u
          JOIN discovered_jobs d ON d."userId" = u.id
         WHERE u."isPro" = true
@@ -65,11 +67,15 @@ export async function GET(req: Request) {
           AND d."isDismissed" = false
           AND d."convertedOpportunityId" IS NULL
           AND d.recommendation IN ('APPLY_NOW', 'APPLY')
-          AND d."fitScore" >= $2
-        LIMIT $3`,
-      [MORNING_LOOKBACK_DAYS, MORNING_MIN_FIT, USERS_PER_RUN],
+          AND d."fitScore" >= $2`,
+      [MORNING_LOOKBACK_DAYS, MORNING_MIN_FIT],
     );
-    const candidates = rows as { id: string; email: string | null; name: string | null; optedOut: boolean }[];
+    // Written in each person's own small hours, so it's waiting when they
+    // wake (lib/morning/time-zones). ?all=1 skips that, for running by hand.
+    const everyone = new URL(req.url).searchParams.get("all") === "1";
+    const candidates = (rows as { id: string; email: string | null; name: string | null; optedOut: boolean; location: string | null }[])
+      .filter((r) => everyone || inLocalWindow(utcOffsetForPlace(r.location), WRITE_WINDOW.from, WRITE_WINDOW.to))
+      .slice(0, USERS_PER_RUN);
     const userIds = candidates.map((r) => r.id);
 
     for (let i = 0; i < userIds.length; i += CONCURRENCY) {

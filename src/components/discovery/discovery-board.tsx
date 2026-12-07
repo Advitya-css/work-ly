@@ -225,7 +225,12 @@ export function DiscoveryBoard({
           result.error
             ? result.error
             : result.found === 0
-              ? "No new listings. Anything found was either already saved, or hidden by your location filters."
+              ? // Nothing came back at all is a different story from "nothing new":
+                // the boards didn't answer, and saying it was already saved or
+                // filtered out sent people checking settings that were fine.
+                result.rawFound === 0
+                ? "The job boards didn't return anything for this search just now. Try again in a few minutes, or search for a different role."
+                : "Nothing new since your last search. Anything found is already in your list, or outside the locations in your profile."
               : `Discovered ${result.found} new listing${result.found === 1 ? "" : "s"}.`,
         );
         // Only worth showing once there's more than the literal query to

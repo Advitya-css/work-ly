@@ -17,7 +17,12 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { submitFeedbackAction } from "@/lib/feedback/actions";
 import { usePathname } from "next/navigation";
 
-export function FeedbackButton() {
+/**
+ * `inline` is the version in the phone menu. On a phone the floating
+ * bubble sat over the bottom-left of every page, on top of text and
+ * buttons; there it lives in the menu instead.
+ */
+export function FeedbackButton({ inline = false }: { inline?: boolean } = {}) {
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [success, setSuccess] = useState(false);
@@ -49,16 +54,23 @@ export function FeedbackButton() {
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button
-          variant="outline"
-          size="icon"
-          aria-label="Send feedback"
-          title="Send feedback"
-          // Quiet on purpose: one loud floating button (Ask Work-ly) is enough.
-          className="fixed bottom-5 left-4 z-50 size-10 rounded-full bg-card text-muted-foreground shadow-md hover:text-foreground md:left-[264px]"
-        >
-          <MessageSquare className="size-5" />
-        </Button>
+        {inline ? (
+          <Button variant="ghost" className="h-9 w-full justify-start gap-2.5 px-2.5 text-sm font-normal text-sidebar-foreground/80">
+            <MessageSquare className="size-4" />
+            Send feedback
+          </Button>
+        ) : (
+          <Button
+            variant="outline"
+            size="icon"
+            aria-label="Send feedback"
+            title="Send feedback"
+            // Quiet on purpose: one loud floating button (Ask Work-ly) is enough.
+            className="fixed bottom-5 left-4 z-50 hidden size-10 rounded-full bg-card text-muted-foreground shadow-md hover:text-foreground md:inline-flex md:left-[264px]"
+          >
+            <MessageSquare className="size-5" />
+          </Button>
+        )}
       </DialogTrigger>
       <DialogContent className="sm:max-w-[425px]">
         <DialogHeader>

@@ -13,16 +13,40 @@
       "schedule": "0 4 * * *"
     },
     {
-      "path": "/api/cron/pro-briefing",
+      "path": "/api/cron/lifecycle",
+      "schedule": "0 14 * * *"
+    },
+    {
+      "path": "/api/cron/pro-briefing?slot=a",
       "schedule": "0 22 * * *"
     },
     {
-      "path": "/api/cron/ready-to-apply",
+      "path": "/api/cron/ready-to-apply?slot=a",
       "schedule": "30 23 * * *"
     },
     {
-      "path": "/api/cron/lifecycle",
-      "schedule": "0 14 * * *"
+      "path": "/api/cron/pro-briefing?slot=b",
+      "schedule": "0 4 * * *"
+    },
+    {
+      "path": "/api/cron/ready-to-apply?slot=b",
+      "schedule": "30 5 * * *"
+    },
+    {
+      "path": "/api/cron/pro-briefing?slot=c",
+      "schedule": "0 10 * * *"
+    },
+    {
+      "path": "/api/cron/ready-to-apply?slot=c",
+      "schedule": "30 11 * * *"
+    },
+    {
+      "path": "/api/cron/pro-briefing?slot=d",
+      "schedule": "0 16 * * *"
+    },
+    {
+      "path": "/api/cron/ready-to-apply?slot=d",
+      "schedule": "30 17 * * *"
     }
   ]
 }
