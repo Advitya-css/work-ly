@@ -253,7 +253,7 @@ export async function deleteApplicationAction(id: string): Promise<void> {
 }
 
 import { generateFollowUpEmail } from "@/lib/ai/providers/tailor-ai";
-import { withinProAiBudget } from "@/lib/ai/career-context";
+import { withinProAiBudget, proBudgetMessage } from "@/lib/ai/career-context";
 import { FREE_AI_LIMIT_MESSAGE, spendFreeAi } from "@/lib/ai/allowance";
 
 export async function generateFollowUpEmailAction(applicationId: string) {
@@ -265,7 +265,7 @@ export async function generateFollowUpEmailAction(applicationId: string) {
     if (!application) return { error: "Not found" };
 
     if (!(await withinProAiBudget(user.id, { countsTowardRefund: false }))) {
-      return { error: "You've used a lot of AI tools this hour. Try again in a little while." };
+      return { error: await proBudgetMessage(user.id) };
     }
     if (!(await spendFreeAi(user))) return { error: FREE_AI_LIMIT_MESSAGE };
     // Works for manually logged applications too: the role and company on

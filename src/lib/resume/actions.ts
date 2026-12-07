@@ -3,7 +3,7 @@
 import { getCurrentUser } from "@/lib/auth";
 import { getFullCareerProfile } from "@/lib/career/get-full-profile";
 import { getOpportunityWithJobById } from "@/lib/opportunities/get-with-job";
-import { withinProAiBudget } from "@/lib/ai/career-context";
+import { withinProAiBudget, proBudgetMessage } from "@/lib/ai/career-context";
 import { buildTailoredResume, type TailoredResume } from "@/lib/resume/tailored-resume";
 import { getApplicationByOpportunityId, updateApplication } from "@/lib/db/applications";
 import { TAILORED_CV_LABEL } from "@/lib/applications/cv-version";
@@ -18,7 +18,7 @@ export async function generateTailoredResumeDocAction(
   if (!user) return { error: "Please sign in again." };
   if (!user.isPro) return { error: "The tailored resume is part of Pro." };
   if (!(await withinProAiBudget(user.id))) {
-    return { error: "You've used a lot of AI tools this hour. Try again in a little while." };
+    return { error: await proBudgetMessage(user.id) };
   }
 
   const [profile, opp] = await Promise.all([

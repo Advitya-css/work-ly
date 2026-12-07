@@ -1,9 +1,10 @@
 "use client";
 
-import { AlertCircle } from "lucide-react";
+import { AlertCircle, Sparkles } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { AiProgress } from "@/components/shared/ai-progress";
+import { UpgradeModal } from "@/components/paywall/upgrade-modal";
 
 /**
  * While a kit document is being written: the page it will land on, with
@@ -54,13 +55,23 @@ export function WritingState({
 }
 
 export function WritingError({ message, onRetry }: { message: string; onRetry: () => void }) {
+  // The trial's tool allowance is used up: trying again can't help, Pro can.
+  const trialSpent = /free trial/i.test(message);
   return (
     <div className="flex flex-col items-center gap-3 rounded-xl border border-border bg-card px-6 py-14 text-center shadow-xs">
-      <AlertCircle className="size-5 text-destructive" aria-hidden />
+      {trialSpent ? <Sparkles className="size-5 text-primary" aria-hidden /> : <AlertCircle className="size-5 text-destructive" aria-hidden />}
       <p className="max-w-sm text-sm text-foreground">{message}</p>
-      <Button variant="outline" onClick={onRetry}>
-        Try again
-      </Button>
+      {trialSpent ? (
+        <UpgradeModal title="Keep writing with Pro" defaultPlan="quarterly">
+          <Button variant="chunky" className="h-11 rounded-2xl px-6">
+            See Pro plans
+          </Button>
+        </UpgradeModal>
+      ) : (
+        <Button variant="outline" onClick={onRetry}>
+          Try again
+        </Button>
+      )}
     </div>
   );
 }

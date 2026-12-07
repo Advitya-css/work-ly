@@ -32,7 +32,7 @@ export default async function KitPrepPage({ params }: { params: Promise<{ id: st
           opportunityId={id}
           isPro={false}
           savedPreview={saved ? previewOf(saved.questions?.at(0)?.question) : null}
-          lockedLabel="Interview prep"
+          lockedLabel={saved ? "Interview prep" : "Get my interview prep with Pro"}
           preview={buildPreviewData({
             requiredSkills: kit.job.requiredSkills,
             preferredSkills: kit.job.preferredSkills,

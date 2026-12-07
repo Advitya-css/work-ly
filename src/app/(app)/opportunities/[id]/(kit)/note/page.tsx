@@ -32,7 +32,7 @@ export default async function KitNotePage({ params }: { params: Promise<{ id: st
           isPro={false}
           company={kit.job.company}
           savedPreview={saved ? previewOf(saved.email) : null}
-          lockedLabel="Note to the hiring manager"
+          lockedLabel={saved ? "Note to the hiring manager" : "Write my note with Pro"}
           preview={buildPreviewData({
             requiredSkills: kit.job.requiredSkills,
             preferredSkills: kit.job.preferredSkills,

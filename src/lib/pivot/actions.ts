@@ -1,7 +1,7 @@
 "use server";
 
 import { aiProvider } from "@/lib/ai";
-import { cleanInput, withinProAiBudget, unsupportedNumbers } from "@/lib/ai/career-context";
+import { cleanInput, withinProAiBudget, proBudgetMessage, unsupportedNumbers } from "@/lib/ai/career-context";
 import { quoteFound } from "@/lib/scoring/screen-core";
 import { getCurrentUser } from "@/lib/auth";
 import { pool } from "@/lib/db/pool";
@@ -72,7 +72,7 @@ export async function generatePivotAction(
     return { error: "Please provide a target role and industry." };
   }
   if (!(await withinProAiBudget(user.id))) {
-    return { error: "You've used a lot of AI tools this hour. Try again in a little while." };
+    return { error: await proBudgetMessage(user.id) };
   }
   // Check storage BEFORE paying for the AI call. The career_pivots table
   // ships with its own migration; until that's applied, fail fast and say so.

@@ -9,7 +9,7 @@ import {
   jobBrief,
   str,
   unsupportedNumbers,
-  withinProAiBudget,
+  withinProAiBudget, proBudgetMessage,
 } from "@/lib/ai/career-context";
 import { HONESTY_RULE, stretchesClaims } from "@/lib/ai/honesty";
 import { quoteFound } from "@/lib/scoring/screen-core";
@@ -39,7 +39,7 @@ async function requireOwnedOpportunity(opportunityId: string) {
   // counts toward the money-back guarantee, so a request for a job that
   // isn't theirs must not be charged for.
   if (!(await withinProAiBudget(user.id))) {
-    return { error: "You've used a lot of AI tools this hour. Try again in a little while." } as const;
+    return { error: await proBudgetMessage(user.id) } as const;
   }
   return { profile, opp, user } as const;
 }

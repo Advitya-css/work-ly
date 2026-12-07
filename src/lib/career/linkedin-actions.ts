@@ -12,7 +12,7 @@ import {
   str,
   unsupportedNumbers,
   humanPunctuation,
-  withinProAiBudget,
+  withinProAiBudget, proBudgetMessage,
 } from "@/lib/ai/career-context";
 import { HONESTY_RULE, stretchesClaims } from "@/lib/ai/honesty";
 import {
@@ -52,7 +52,7 @@ export async function generateLinkedInMakeoverAction(): Promise<{ data: LinkedIn
   if (!user) return { error: "Please sign in again." };
   if (!user.isPro) return { error: "The LinkedIn profile rewrite is part of Pro." };
   if (!(await withinProAiBudget(user.id))) {
-    return { error: "You've used a lot of AI tools this hour. Try again in a little while." };
+    return { error: await proBudgetMessage(user.id) };
   }
 
   const [profile, goal] = await Promise.all([getFullCareerProfile(user.id), getPrimaryCareerGoal(user.id)]);

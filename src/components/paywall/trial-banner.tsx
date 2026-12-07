@@ -38,7 +38,11 @@ export function TrialBanner({
   if (built && final) {
     body = `${capitalise(work)} ${savedVerb(saved)} saved. They stay in your account, but you'll need Pro to open, edit or download them.`;
   } else if (built) {
-    body = `You've built ${work}. Try the cover letter and likely interview questions on the same job too.`;
+    // Suggest only what they haven't made yet.
+    const next = [saved.cover === 0 ? "the cover letter" : null, saved.interview === 0 ? "likely interview questions" : null].filter(Boolean);
+    body = next.length
+      ? `You've built ${work}. Try ${next.join(" and ")} on the same job too.`
+      : `You've built ${work}. They're saved in your account.`;
   } else if (final) {
     body = "There's still time to build a tailored resume for a real job. Open one from Jobs and it takes about a minute.";
   } else {
@@ -48,7 +52,10 @@ export function TrialBanner({
   return (
     <div
       className={cn(
-        "mb-6 flex flex-col gap-3 rounded-xl border px-4 py-3 sm:flex-row sm:items-center sm:justify-between",
+        // One row on a phone: the time left and the button. The longer
+        // nudge only shows where there's room for it, so the banner doesn't
+        // push every page half a screen down.
+        "mb-6 flex items-center justify-between gap-3 rounded-xl border px-4 py-2.5 sm:py-3",
         final ? "border-warning/50 bg-warning/10" : "border-primary/30 bg-primary/5",
       )}
       role="status"
@@ -61,14 +68,14 @@ export function TrialBanner({
         )}
         <p className="flex flex-col gap-0.5">
           <span>
-            <span className="font-semibold">Pro trial: {left}.</span> <span className="text-muted-foreground">{body}</span>
+            <span className="font-semibold">Pro trial: {left}.</span> <span className="hidden text-muted-foreground sm:inline">{body}</span>
           </span>
-          {final && offerLine && <span className="font-medium text-foreground">{offerLine}</span>}
+          {final && offerLine && <span className="hidden font-medium text-foreground sm:inline">{offerLine}</span>}
         </p>
       </div>
       <div className="flex shrink-0 items-center gap-3">
         {!built && (
-          <Link href="/opportunities" className="text-sm font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">
+          <Link href="/opportunities" className="hidden text-sm font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline sm:inline">
             Open a job
           </Link>
         )}

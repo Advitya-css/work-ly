@@ -24,7 +24,7 @@ import { evaluateFit } from "@/lib/scoring/ai-evaluator";
 import { dreamJobToJobLike } from "@/lib/dream-job/to-job-like";
 import { pool } from "@/lib/db/pool";
 import { simulate } from "@/lib/pathway/what-if";
-import { withinProAiBudget } from "@/lib/ai/career-context";
+import { withinProAiBudget, proBudgetMessage } from "@/lib/ai/career-context";
 import { getDreamJobAnalysisByDreamJobId } from "@/lib/db/dream-job-analyses";
 import type { Scenario, SimulationResult } from "@/lib/pathway/what-if-types";
 import type { PathwayItemStatus } from "@/lib/db/types";
@@ -210,7 +210,7 @@ export async function simulateScenarioAction(
   ]);
 
   if (!(await withinProAiBudget(user.id))) {
-    return { error: "You've used a lot of AI tools this hour. Try again in a little while." };
+    return { error: await proBudgetMessage(user.id) };
   }
   const analysis = await getDreamJobAnalysisByDreamJobId(dreamJobId);
   const value = scenario.value.trim().slice(0, 80);

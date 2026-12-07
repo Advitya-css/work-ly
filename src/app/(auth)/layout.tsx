@@ -16,7 +16,12 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
           <Logo />
         </Link>
       </header>
-      <main className="flex flex-1 flex-col items-center justify-center px-4 pb-16">
+      {/* Centred with auto margins, not justify-center: a tall form (sign-up
+          from a check) on a short laptop screen would otherwise push its top,
+          robot and heading included, above the window where it can't be
+          scrolled to. */}
+      <main className="flex flex-1 flex-col items-center px-4 pb-16">
+        <div className="my-auto flex w-full flex-col items-center">
         {/* The robot greets every way in: sign-up, sign-in, resets. */}
         <Image
           src="/workly-bot-face.png"
@@ -37,6 +42,7 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
           ].join(" ")}
         >
           {children}
+        </div>
         </div>
       </main>
     </div>

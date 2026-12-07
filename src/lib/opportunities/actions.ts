@@ -56,7 +56,7 @@ import {
   type LetterTone,
   type TailoredApplication,
 } from "@/lib/ai/providers/tailor-ai";
-import { withinProAiBudget } from "@/lib/ai/career-context";
+import { withinProAiBudget, proBudgetMessage } from "@/lib/ai/career-context";
 import { getFullCareerProfile } from "@/lib/career/get-full-profile";
 import { getJobById } from "@/lib/db/jobs";
 import { recordUsage } from "@/lib/usage";
@@ -71,7 +71,7 @@ export async function generateTailoredApplicationAction(
   if (!user.isPro) return { error: "Pro required to tailor applications." };
 
   if (!(await withinProAiBudget(user.id))) {
-    return { error: "You've used a lot of AI tools this hour. Try again in a little while." };
+    return { error: await proBudgetMessage(user.id) };
   }
 
   try {

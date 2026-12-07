@@ -31,7 +31,7 @@ export default async function KitLetterPage({ params }: { params: Promise<{ id: 
           opportunityId={id}
           isPro={false}
           savedPreview={saved ? previewOf(saved.coverLetter) : null}
-          lockedLabel="Cover letter"
+          lockedLabel={saved ? "Cover letter" : "Write my cover letter with Pro"}
           preview={buildPreviewData({
             requiredSkills: kit.job.requiredSkills,
             preferredSkills: kit.job.preferredSkills,

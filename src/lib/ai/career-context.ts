@@ -106,12 +106,25 @@ export async function withinProAiBudget(
   return allowed;
 }
 
+/**
+ * What to say when withinProAiBudget says no. A trial has a fixed number
+ * of Pro tools in total, so "try again in a little while" was wrong for
+ * them: waiting doesn't help, Pro does.
+ */
+export async function proBudgetMessage(userId: string): Promise<string> {
+  const { onTrial, TRIAL_TOOL_LIMIT } = await import("@/lib/payments/trial");
+  if (await onTrial(userId).catch(() => false)) {
+    return `That's the ${TRIAL_TOOL_LIMIT} Pro tools in your free trial. Everything written so far is saved, and Pro writes the rest.`;
+  }
+  return "You've used a lot of AI tools this hour. Try again in a little while.";
+}
+
 /** Standard gate for Pro API routes: 401 / 403 / 429, or null when the call may proceed. */
 export async function proApiGate(user: { id: string; isPro?: boolean } | null): Promise<NextResponse | null> {
   if (!user) return NextResponse.json({ error: "Please sign in again." }, { status: 401 });
   if (!user.isPro) return NextResponse.json({ error: "This is part of Pro.", upgradeRequired: true }, { status: 403 });
   if (!(await withinProAiBudget(user.id))) {
-    return NextResponse.json({ error: "You've used a lot of AI tools this hour. Try again in a little while." }, { status: 429 });
+    return NextResponse.json({ error: await proBudgetMessage(user.id) }, { status: 429 });
   }
   return null;
 }

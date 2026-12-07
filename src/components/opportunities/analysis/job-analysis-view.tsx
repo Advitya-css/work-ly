@@ -51,6 +51,15 @@ export interface JobAnalysisViewProps {
   tip?: ReactNode;
 }
 
+/** The ring takes the verdict's colour, so the number and the word agree. */
+const VERDICT_TONE: Record<string, string> = {
+  APPLY_NOW: "text-success",
+  APPLY: "text-success",
+  STRETCH: "text-warning",
+  LOW_PRIORITY: "text-destructive",
+  SKIP: "text-destructive",
+};
+
 export function JobAnalysisView({ job, analysis, priority, actions, statusBadge, nextStep, backLink, recheck, tip }: JobAnalysisViewProps) {
   const fitBreakdown = analysis.scoreBreakdown as ScoreBreakdown;
   const coverage = coverageOf(fitBreakdown);
@@ -110,7 +119,7 @@ export function JobAnalysisView({ job, analysis, priority, actions, statusBadge,
 
       {/* Verdict: the answer comes before anything that explains or files it. */}
       <section aria-label="Verdict" className="grid gap-6 rounded-xl border border-border bg-card p-5 shadow-sm sm:p-6 lg:grid-cols-[auto_1fr_auto] lg:items-center">
-        <ScoreRing value={reliable ? analysis.fitScore : null} />
+        <ScoreRing value={reliable ? analysis.fitScore : null} tone={VERDICT_TONE[analysis.recommendation]} />
         <div className="flex min-w-0 flex-col gap-2">
           <div className="flex flex-wrap items-center gap-2">
             <Badge variant={RECOMMENDATION_VARIANT[analysis.recommendation]}>{RECOMMENDATION_LABEL[analysis.recommendation]}</Badge>

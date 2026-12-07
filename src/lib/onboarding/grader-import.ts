@@ -7,6 +7,8 @@ import { buildProfileFromResumeText } from "@/lib/career/parse-document";
 import { getFullCareerProfile } from "@/lib/career/get-full-profile";
 import { analyzeSubmittedJob, submitAndParseJob } from "@/lib/jobs/analyze-job";
 import { markUserOnboarded } from "@/lib/db/users";
+import { createCareerGoal, getPrimaryCareerGoal } from "@/lib/db/career-goals";
+import { getJobById } from "@/lib/db/jobs";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { FREE_AI_LIMIT_MESSAGE, spendFreeAi } from "@/lib/ai/allowance";
 import { safeMessage } from "@/lib/errors";
@@ -57,6 +59,22 @@ export async function importFromGraderAction(input: {
     await markUserOnboarded(user.id);
     const result = await analyzeSubmittedJob(user.id, submitted.jobId);
     if ("error" in result) return { error: result.error };
+
+    // The role they just checked is the best guess at the role they want.
+    // Without a target role the nightly search (and so the morning list)
+    // never runs for them. Only when they have no goal yet, and marked as a
+    // guess, so My career shows it as something to confirm or change.
+    try {
+      if (!(await getPrimaryCareerGoal(user.id))) {
+        const job = await getJobById(user.id, submitted.jobId);
+        const role = job?.title?.replace(/\s+/g, " ").trim().slice(0, 100);
+        if (role && role.length >= 2) {
+          await createCareerGoal(user.id, { title: `Move into ${role}`, targetRole: role, primaryTargetRole: role, isUncertain: true });
+        }
+      }
+    } catch (error) {
+      console.warn("[workly:onboarding] couldn't set a target role from the check:", error instanceof Error ? error.message : error);
+    }
 
     revalidatePath("/opportunities");
     revalidatePath("/dashboard");

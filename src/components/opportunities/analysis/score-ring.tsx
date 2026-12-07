@@ -5,12 +5,30 @@ import { cn } from "@/lib/utils";
  * same bands as everywhere else (75+ good, 50+ middling, below that weak).
  * `value` null means Work-ly withheld the score (too little to go on).
  */
-export function ScoreRing({ value, size = 112, className }: { value: number | null; size?: number; className?: string }) {
+export function ScoreRing({
+  value,
+  size = 112,
+  className,
+  tone: toneOverride,
+}: {
+  value: number | null;
+  size?: number;
+  className?: string;
+  /**
+   * The verdict's colour, when there is one. A score capped low because of
+   * a missing must-have still reads "Stretch" in amber; a red ring beside an
+   * amber "Stretch" said two different things.
+   */
+  tone?: string;
+}) {
   const stroke = 9;
   const r = (size - stroke) / 2;
   const c = 2 * Math.PI * r;
   const pct = value == null ? 0 : Math.max(0, Math.min(100, value)) / 100;
-  const tone = value == null ? "text-muted-foreground" : value >= 75 ? "text-success" : value >= 50 ? "text-warning" : "text-destructive";
+  const tone =
+    value == null
+      ? "text-muted-foreground"
+      : (toneOverride ?? (value >= 75 ? "text-success" : value >= 50 ? "text-warning" : "text-destructive"));
 
   return (
     <div className={cn("relative shrink-0", className)} style={{ width: size, height: size }}>

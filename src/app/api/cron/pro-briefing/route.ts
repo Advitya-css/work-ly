@@ -11,6 +11,9 @@ export const dynamic = "force-dynamic";
 /**
  * THE NIGHTLY PRO CHECK - what makes the dashboard briefing true.
  *
+ * Trial members are included: their Home promises the morning list, and a
+ * one-day trial gets at most one night, so it costs one run each.
+ *
  * For every Pro member with a target role: one smart discovery run, then
  * a full AI read of the top new matches, so the briefing opens on work
  * already done ("Last check 6 hours ago: 12 new listings, 5 read in
@@ -50,7 +53,6 @@ export async function GET(req: Request) {
          LEFT JOIN discovery_runs r ON r."userId" = u.id
         WHERE u."isPro" = true
           AND (u."proUntil" IS NULL OR u."proUntil" > now())
-          AND COALESCE(u."proPlan", '') <> 'trial'
         GROUP BY u.id
        HAVING MAX(r."startedAt") IS NULL OR MAX(r."startedAt") < now() - interval '20 hours'
         ORDER BY MAX(r."startedAt") ASC NULLS FIRST
