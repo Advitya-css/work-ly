@@ -46,7 +46,7 @@ export default async function KitLayout({ children, params }: { children: ReactN
         <div className="flex flex-col gap-5 lg:flex-row lg:items-start lg:justify-between">
           <div className="flex min-w-0 flex-col gap-1.5">
             <KitLabel>Application kit</KitLabel>
-            <h1 className="text-balance text-[26px] font-semibold leading-tight tracking-[-0.025em] text-foreground">
+            <h1 className="text-balance font-display text-[28px] font-extrabold leading-tight tracking-[-0.015em] text-foreground">
               {title}
               {job.company && <span className="text-muted-foreground"> at {job.company}</span>}
             </h1>

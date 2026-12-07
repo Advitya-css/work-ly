@@ -87,7 +87,7 @@ export function SignInForm() {
         </Label>
       </div>
 
-      <Button type="submit" className="mt-1 w-full" disabled={pending}>
+      <Button type="submit" variant="chunky" className="mt-2 h-12 w-full rounded-2xl text-[16px]" disabled={pending}>
         {pending ? "Signing in…" : "Sign in"}
       </Button>
 
@@ -96,11 +96,11 @@ export function SignInForm() {
           <span className="w-full border-t border-border" />
         </div>
         <div className="relative flex justify-center text-xs uppercase">
-          <span className="bg-background px-2 text-muted-foreground">Or</span>
+          <span className="bg-card px-2 text-muted-foreground">Or</span>
         </div>
       </div>
 
-      <Button asChild variant="outline" className="w-full" disabled={pending}>
+      <Button asChild variant="chunkyOutline" className="h-12 w-full rounded-2xl text-[15px]" disabled={pending}>
         <a href="/api/auth/google">
           <svg className="mr-2 h-4 w-4" viewBox="0 0 24 24">
             <path

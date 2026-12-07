@@ -36,7 +36,7 @@ function KitSummary({ opportunityId, ready }: { opportunityId: string; ready: Pa
               : `${count} of 4 written. Open any of them to edit, download or practise.`}
           </p>
         </div>
-        <Button asChild size="lg" className="shrink-0 gap-2">
+        <Button asChild variant="chunky" size="lg" className="h-12 shrink-0 gap-2 rounded-2xl">
           <Link href={ready.resume ? `${base}/resume` : `${base}/resume?build=1`}>
             {count === 0 ? "Build my kit" : "Open my kit"}
             <ArrowRight className="size-4" />

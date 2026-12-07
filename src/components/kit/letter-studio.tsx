@@ -99,7 +99,7 @@ export function LetterStudio({
       inspector={
         <>
           <InspectorSection>
-            <Button className="gap-2" onClick={() => printElement(letterElement(letter, sender, todayLong()), fileName)}>
+            <Button variant="chunky" className="h-11 gap-2 rounded-2xl" onClick={() => printElement(letterElement(letter, sender, todayLong()), fileName)}>
               <Download className="size-4" />
               Download PDF
             </Button>

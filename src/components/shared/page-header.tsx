@@ -59,7 +59,7 @@ export function PageHeader({
             </span>
           )}
           <div className="min-w-0">
-            <h1 className="text-xl font-semibold tracking-tight text-foreground">{title}</h1>
+            <h1 className="font-display text-[24px] font-extrabold leading-tight tracking-[-0.01em] text-foreground">{title}</h1>
             {description && (
               <p className="mt-0.5 text-sm text-muted-foreground">{description}</p>
             )}

@@ -47,7 +47,7 @@ export default function ResetPasswordPage({
           <p className="text-sm text-muted-foreground">
             Your password has been successfully reset. You can now log in with your new password.
           </p>
-          <Button asChild className="mt-2 w-full">
+          <Button asChild variant="chunky" className="mt-2 h-12 w-full rounded-2xl text-[16px]">
             <Link href="/login">Go to login</Link>
           </Button>
         </div>
@@ -90,7 +90,7 @@ export default function ResetPasswordPage({
           )}
         </div>
 
-        <Button type="submit" className="mt-1 w-full" disabled={pending}>
+        <Button type="submit" variant="chunky" className="mt-2 h-12 w-full rounded-2xl text-[16px]" disabled={pending}>
           {pending ? "Resetting…" : "Reset password"}
         </Button>
       </form>

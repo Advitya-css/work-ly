@@ -84,7 +84,7 @@ export function JobAnalysisView({ job, analysis, priority, actions, statusBadge,
       {/* Title */}
       <header className="flex flex-col gap-1.5">
         <div className="flex flex-wrap items-center gap-2">
-          <h1 className="text-2xl font-semibold tracking-tight text-balance text-foreground">{displayJobTitle(job.title)}</h1>
+          <h1 className="text-balance font-display text-[28px] font-extrabold leading-tight tracking-[-0.015em] text-foreground">{displayJobTitle(job.title)}</h1>
           {statusBadge}
         </div>
         <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
@@ -120,7 +120,7 @@ export function JobAnalysisView({ job, analysis, priority, actions, statusBadge,
           </div>
           {reliable ? (
             <>
-              <p className="text-xl font-semibold tracking-tight text-balance text-foreground">{VERDICT_HEADLINE[analysis.recommendation]}</p>
+              <p className="text-balance font-display text-[24px] font-extrabold leading-tight text-foreground">{VERDICT_HEADLINE[analysis.recommendation]}</p>
               <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">{analysis.recommendationReasoning}</p>
               {recheck}
             </>

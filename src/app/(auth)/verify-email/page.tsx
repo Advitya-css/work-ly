@@ -83,7 +83,7 @@ export default function VerifyEmailPage({
           />
         </div>
 
-        <Button type="submit" className="mt-1 w-full" disabled={verifying}>
+        <Button type="submit" variant="chunky" className="mt-2 h-12 w-full rounded-2xl text-[16px]" disabled={verifying}>
           {verifying ? "Verifying…" : "Verify email"}
         </Button>
       </form>

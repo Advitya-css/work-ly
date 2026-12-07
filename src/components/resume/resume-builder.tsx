@@ -654,7 +654,7 @@ export function ResumeBuilder({
 
       <aside className="flex w-full flex-col gap-4 lg:sticky lg:top-6 lg:w-80 lg:shrink-0 print:hidden">
         <section className="flex flex-col gap-3 rounded-xl border border-border bg-card p-4 shadow-xs">
-          <Button onClick={download} size="lg" className="gap-2">
+          <Button variant="chunky" onClick={download} size="lg" className="h-12 gap-2 rounded-2xl">
             <Download className="size-4" />
             Download PDF
           </Button>

@@ -66,13 +66,13 @@ function NextMoveHero({ move }: { move: NextMove }) {
     <div className="flex h-full flex-col justify-between gap-6 p-6 sm:p-8">
       <div className="flex flex-col gap-3">
         <p className="text-xs font-semibold uppercase tracking-wider text-primary">Your next move · {move.reason}</p>
-        <h2 className="max-w-xl text-2xl font-semibold leading-tight tracking-tight text-balance text-foreground sm:text-[28px]">
+        <h2 className="max-w-xl text-balance font-display text-[26px] font-extrabold leading-tight tracking-[-0.015em] text-foreground sm:text-[30px]">
           {move.title}
         </h2>
         <p className="max-w-lg text-sm leading-relaxed text-muted-foreground line-clamp-2">{move.body}</p>
       </div>
       <div className="flex flex-wrap items-center gap-3">
-        <Button asChild size="lg" className="gap-2">
+        <Button asChild variant="chunky" size="lg" className="h-12 gap-2 rounded-2xl px-6 text-[15.5px]">
           <Link href={move.cta.href}>
             {move.cta.label}
             <ArrowRight className="size-4" />

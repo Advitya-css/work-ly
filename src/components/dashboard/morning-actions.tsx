@@ -53,7 +53,7 @@ export function MorningActions({
   return (
     <div className="flex flex-col gap-1.5">
       <div className="flex flex-wrap items-center gap-2">
-        <Button asChild size="sm" className="gap-1.5">
+        <Button asChild variant="chunky" size="sm" className="h-9 gap-1.5 rounded-xl px-4 text-[13.5px]">
           <Link href={reviewHref}>
             Review it
             <ArrowRight className="size-4" aria-hidden />

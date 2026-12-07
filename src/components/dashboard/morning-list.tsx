@@ -19,7 +19,7 @@ function Header({ title, line }: { title: string; line: string }) {
     <div className="flex items-start gap-3">
       <Image src="/workly-bot-face.png" alt="" width={48} height={48} className="size-10 shrink-0 object-contain" />
       <div className="flex min-w-0 flex-col gap-0.5">
-        <h2 className="text-base font-semibold text-foreground">{title}</h2>
+        <h2 className="font-display text-[18px] font-extrabold text-foreground">{title}</h2>
         <p className="text-sm text-muted-foreground">{line}</p>
       </div>
     </div>

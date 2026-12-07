@@ -200,7 +200,7 @@ export default async function DashboardPage({
     <div className="flex flex-col gap-8">
       <header className="flex flex-col gap-1.5 sm:flex-row sm:items-end sm:justify-between">
         <div className="flex flex-col gap-1">
-          <h1 className="text-2xl font-semibold tracking-tight text-foreground">
+          <h1 className="font-display text-[28px] font-extrabold leading-tight tracking-[-0.015em] text-foreground">
             {isNew ? "Welcome" : "Welcome back"}
             {firstName ? `, ${firstName}` : ""}
           </h1>

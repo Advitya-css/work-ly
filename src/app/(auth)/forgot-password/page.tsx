@@ -26,7 +26,7 @@ export default function ForgotPasswordPage() {
           <p className="text-sm text-muted-foreground">
             If an account exists with that email, we&apos;ve sent a password reset link.
           </p>
-          <Button asChild variant="outline" className="mt-2 w-full">
+          <Button asChild variant="chunkyOutline" className="mt-2 h-12 w-full rounded-2xl text-[15px]">
             <Link href="/login">Return to login</Link>
           </Button>
         </div>
@@ -59,7 +59,7 @@ export default function ForgotPasswordPage() {
           )}
         </div>
 
-        <Button type="submit" className="mt-1 w-full" disabled={pending}>
+        <Button type="submit" variant="chunky" className="mt-2 h-12 w-full rounded-2xl text-[16px]" disabled={pending}>
           {pending ? "Sending link…" : "Send reset link"}
         </Button>
 

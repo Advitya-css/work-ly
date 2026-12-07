@@ -50,7 +50,7 @@ export function KitBuildAll({ opportunityId, missing }: { opportunityId: string;
 
   if (!started) {
     return (
-      <Button onClick={() => void build(missing)} className="gap-2">
+      <Button variant="chunky" onClick={() => void build(missing)} className="h-10 gap-2 rounded-xl px-5">
         <Sparkles className="size-4" />
         {missing.length === 4 ? "Write my whole kit" : `Write the other ${missing.length}`}
       </Button>

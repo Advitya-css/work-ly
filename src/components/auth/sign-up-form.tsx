@@ -19,7 +19,7 @@ function GoogleSignUp({ disabled }: { disabled: boolean }) {
   const searchParams = useSearchParams();
   const ref = searchParams?.get("ref");
   return (
-    <Button asChild variant="outline" className="w-full" disabled={disabled}>
+    <Button asChild variant="chunkyOutline" className="h-12 w-full rounded-2xl text-[15px]" disabled={disabled}>
       <a href={ref ? `/api/auth/google?ref=${encodeURIComponent(ref)}` : "/api/auth/google"}>
         <svg className="mr-2 h-4 w-4" viewBox="0 0 24 24" aria-hidden>
           <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4" />
@@ -58,7 +58,7 @@ export function SignUpForm() {
           <span className="w-full border-t border-border" />
         </div>
         <div className="relative flex justify-center text-xs uppercase">
-          <span className="bg-background px-2 text-muted-foreground">Or with email</span>
+          <span className="bg-card px-2 text-muted-foreground">Or with email</span>
         </div>
       </div>
       {state.error && (
@@ -134,7 +134,7 @@ export function SignUpForm() {
         </Label>
       </div>
 
-      <Button type="submit" className="mt-1 w-full" disabled={pending}>
+      <Button type="submit" variant="chunky" className="mt-2 h-12 w-full rounded-2xl text-[16px]" disabled={pending}>
 
         {pending ? "Creating account…" : "Create account"}
       </Button>

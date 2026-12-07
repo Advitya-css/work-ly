@@ -102,7 +102,7 @@ export default async function PricingPage() {
   return (
     <div className="mx-auto flex max-w-6xl flex-col gap-16">
       <header className="mx-auto flex max-w-2xl flex-col items-center gap-3 text-center">
-        <h1 className="text-balance text-4xl font-semibold tracking-tight text-foreground">Simple, honest pricing</h1>
+        <h1 className="text-balance font-display text-[40px] font-extrabold leading-tight tracking-[-0.02em] text-foreground sm:text-[48px]">Simple, honest pricing</h1>
         <p className="text-balance text-muted-foreground">
           Start free. Upgrade when you&apos;re applying seriously.
         </p>
@@ -122,21 +122,21 @@ export default async function PricingPage() {
             <li
               key={card.key}
               className={cn(
-                "relative flex min-w-0 flex-col rounded-xl border bg-card text-card-foreground",
-                card.featured ? "order-first border-primary shadow-md @3xl:order-none" : "border-border shadow-sm",
+                "relative flex min-w-0 flex-col rounded-3xl bg-card text-card-foreground",
+                card.featured ? "order-first border-2 border-b-4 border-primary @3xl:order-none" : "border border-b-[3px] border-border",
               )}
             >
               {card.featured && (
-                <span className="absolute top-0 left-1/2 flex -translate-x-1/2 -translate-y-1/2 items-center gap-1 whitespace-nowrap rounded-full bg-primary px-3 py-1 text-xs font-bold text-primary-foreground">
+                <span className="absolute top-0 left-1/2 flex -translate-x-1/2 -translate-y-1/2 items-center gap-1 whitespace-nowrap rounded-full bg-primary px-3 py-1 font-display text-[12.5px] font-extrabold text-primary-foreground">
                   <Star className="size-3 fill-current" aria-hidden />
                   {RECOMMENDED_BADGE}
                 </span>
               )}
               <div className="flex flex-col gap-1 px-5 pt-6">
-                <h2 className="text-lg font-semibold">{card.name}</h2>
+                <h2 className="font-display text-[20px] font-extrabold">{card.name}</h2>
                 <p className="text-sm text-muted-foreground">{card.tagline}</p>
                 <p className="mt-3 flex flex-wrap items-baseline gap-x-2">
-                  <span className="text-3xl font-bold tracking-tight tabular-nums">{card.price}</span>
+                  <span className="font-display text-[34px] font-extrabold tracking-tight tabular-nums">{card.price}</span>
                   {card.priceSuffix && <span className="text-sm text-muted-foreground">{card.priceSuffix}</span>}
                   {card.compareAt && (
                     <span className="text-base text-muted-foreground tabular-nums line-through">
@@ -166,7 +166,7 @@ export default async function PricingPage() {
                 ))}
               </ul>
               <div className="px-5 pb-5">
-                <Button asChild className="w-full" variant={card.featured ? "default" : "outline"}>
+                <Button asChild className="h-12 w-full rounded-2xl text-[15.5px]" variant={card.featured ? "chunky" : "chunkyOutline"}>
                   <Link href={card.cta.href}>{card.cta.label}</Link>
                 </Button>
               </div>
@@ -183,23 +183,23 @@ export default async function PricingPage() {
       </section>
 
       <section aria-label="Other ways to buy" className="mx-auto grid w-full max-w-4xl gap-4 sm:grid-cols-3">
-        <Link href="/sprint" className="rounded-xl border border-border bg-card p-5 transition-colors hover:border-primary/50">
-          <p className="font-semibold text-foreground">Application Sprint</p>
+        <Link href="/sprint" className="rounded-3xl border border-b-[3px] border-border bg-card p-5 transition-colors hover:border-primary/50">
+          <p className="font-display text-[17px] font-extrabold text-foreground">Application Sprint</p>
           <p className="mt-1 text-sm text-muted-foreground">Five applications checked with you by a person in 14 days, plus 3 months of Pro.</p>
         </Link>
-        <Link href="/gift" className="rounded-xl border border-border bg-card p-5 transition-colors hover:border-primary/50">
-          <p className="font-semibold text-foreground">Gift a 3-Month Pass</p>
+        <Link href="/gift" className="rounded-3xl border border-b-[3px] border-border bg-card p-5 transition-colors hover:border-primary/50">
+          <p className="font-display text-[17px] font-extrabold text-foreground">Gift a 3-Month Pass</p>
           <p className="mt-1 text-sm text-muted-foreground">For a friend who&apos;s job hunting. It starts when they redeem it.</p>
         </Link>
-        <Link href="/for-coaches" className="rounded-xl border border-border bg-card p-5 transition-colors hover:border-primary/50">
-          <p className="font-semibold text-foreground">For coaches and cohorts</p>
+        <Link href="/for-coaches" className="rounded-3xl border border-b-[3px] border-border bg-card p-5 transition-colors hover:border-primary/50">
+          <p className="font-display text-[17px] font-extrabold text-foreground">For coaches and cohorts</p>
           <p className="mt-1 text-sm text-muted-foreground">Seat packs for your clients or students, from $25 a seat.</p>
         </Link>
       </section>
 
-      <section aria-labelledby="included" className="mx-auto grid w-full max-w-4xl gap-6 sm:grid-cols-2">
-        <div className="rounded-xl border border-border bg-card p-6">
-          <h2 id="included" className="text-base font-semibold text-foreground">
+      <section aria-labelledby="included" className="mx-auto grid w-full max-w-4xl items-start gap-6 sm:grid-cols-2">
+        <div className="rounded-3xl border border-b-[3px] border-border bg-card p-6">
+          <h2 id="included" className="font-display text-[19px] font-extrabold text-foreground">
             Every paid plan includes
           </h2>
           <ul className="mt-3 flex flex-col gap-2 text-sm text-muted-foreground">
@@ -211,8 +211,8 @@ export default async function PricingPage() {
             ))}
           </ul>
         </div>
-        <div className="rounded-xl border border-border bg-card p-6">
-          <h2 className="text-base font-semibold text-foreground">Only with the Yearly Pass</h2>
+        <div className="rounded-3xl border border-b-[3px] border-border bg-card p-6">
+          <h2 className="font-display text-[19px] font-extrabold text-foreground">Only with the Yearly Pass</h2>
           <ul className="mt-3 flex flex-col gap-2 text-sm text-muted-foreground">
             {YEARLY_ONLY_FEATURES.map((f) => (
               <li key={f} className="flex items-start gap-2.5">
@@ -226,10 +226,10 @@ export default async function PricingPage() {
       </section>
 
       <section aria-labelledby="faq" className="mx-auto w-full max-w-3xl">
-        <h2 id="faq" className="mb-4 text-2xl font-semibold tracking-tight text-foreground">
+        <h2 id="faq" className="mb-5 font-display text-[30px] font-extrabold tracking-[-0.01em] text-foreground">
           Questions
         </h2>
-        <div className="divide-y divide-border rounded-xl border border-border bg-card">
+        <div className="divide-y divide-border rounded-3xl border border-b-[3px] border-border bg-card">
           {FAQ.map((item) => (
             <details key={item.q} className="group px-5 py-4">
               <summary className="flex cursor-pointer list-none items-center justify-between gap-4 font-medium text-foreground [&::-webkit-details-marker]:hidden">

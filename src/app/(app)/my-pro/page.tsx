@@ -94,7 +94,7 @@ export default async function MyProPage() {
         <div className="flex items-center gap-4">
           <Image src="/workly-bot-face.png" alt="" width={64} height={64} className="size-14 shrink-0 object-contain" />
           <div className="flex flex-col gap-1">
-            <h1 className="text-2xl font-semibold tracking-tight text-foreground">My Pro</h1>
+            <h1 className="font-display text-[28px] font-extrabold leading-tight tracking-[-0.015em] text-foreground">My Pro</h1>
             <p className="text-[15px] text-muted-foreground">
               {isPro
                 ? `Hi${firstName ? ` ${firstName}` : ""}! This is everything you can ask me to do.`
