@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { pool } from "@/lib/db/pool";
 import { runDiscovery } from "@/lib/discovery/run";
 import { screenTopDiscovered } from "@/lib/discovery/deep-screen";
+import { ensureDefaultSources } from "@/lib/discovery/default-sources";
 
 export const maxDuration = 300;
 export const dynamic = "force-dynamic";
@@ -64,6 +65,9 @@ export async function GET(req: Request) {
       await Promise.all(
         userIds.slice(i, i + CONCURRENCY).map(async (userId) => {
           try {
+            // Every board, not only the ones they happened to set up by
+            // opening Discover; otherwise the morning list has nothing to use.
+            await ensureDefaultSources(userId);
             await runDiscovery(userId, { limitPerSource: 10, aiScreenLimit: 2, timeBudgetMs: 30_000 });
             const result = await screenTopDiscovered(userId, { limit: 2, window: 8, budgetMs: 25_000 });
             screened += result.screened;

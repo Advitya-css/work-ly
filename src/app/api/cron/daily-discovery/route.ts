@@ -1,8 +1,7 @@
 import { NextResponse } from "next/server";
-import { syncCompanyBoards } from "@/lib/discovery/sync-company-boards";
+import { ensureDefaultSources } from "@/lib/discovery/default-sources";
 import { pool } from "@/lib/db/pool";
 import { runDiscovery } from "@/lib/discovery/run";
-import { getAdapter } from "@/lib/discovery/registry";
 import { newStrongMatches } from "@/lib/discovery/digest";
 import { sendJobAlertEmail } from "@/lib/email";
 import { spendFreeAi } from "@/lib/ai/allowance";
@@ -58,35 +57,10 @@ export async function GET(req: Request) {
       try {
         let userNewJobs = 0;
         let userHighPriority = 0;
-        // Auto-provision keyless boards if they don't have them.
-        //
-        // This used to read and write a "adapterId" COLUMN, which
-        // job_source_configs does not have - the adapter id lives inside the
-        // `config` JSON (see ensureDefaultSourcesAction). The query threw for
-        // every user, the per-user catch swallowed it, and this cron silently
-        // processed nobody.
-        const { rows: existingSources } = await pool.query(
-          `SELECT config->>'adapterId' AS "adapterId" FROM job_source_configs WHERE "userId" = $1`,
-          [userId],
-        );
-        const existingAdapterIds = new Set(existingSources.map((r) => r.adapterId as string | null));
-
-        for (const adapterId of ["arbeitnow", "remotive", "jobicy"]) {
-          const adapter = getAdapter(adapterId);
-          if (adapter && !existingAdapterIds.has(adapterId)) {
-            await pool.query(
-              `INSERT INTO job_source_configs (id, "userId", name, kind, config, status, "legalBasis", "createdAt", "updatedAt")
-               VALUES (gen_random_uuid(), $1, $2, $3::"JobSourceKind", $4::jsonb, 'ACTIVE', $5, NOW(), NOW())`,
-              [userId, adapter.name, adapter.kind, JSON.stringify({ adapterId }), adapter.legalBasis],
-            );
-          }
-        }
-
-        // Verified company career boards for their country - the main
-        // source of Indian listings. Failure here must not skip the run.
-        await syncCompanyBoards(userId).catch((error) =>
-          console.warn(`[workly:cron] company board sync failed for ${userId}:`, error),
-        );
+        // Every board Work-ly searches, and the company boards for their
+        // country (lib/discovery/default-sources). This used to add only
+        // Arbeitnow, Remotive and Jobicy: a German board and two remote ones.
+        await ensureDefaultSources(userId);
 
         // One smart run per user. With no query, runDiscovery searches the
         // user's own target role first.

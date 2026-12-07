@@ -147,13 +147,18 @@ export function kindLabel(kind: MorningKind): string {
   return KIND_LABEL[kind];
 }
 
-/** "Written overnight" / "Written yesterday" / "Written on 21 Nov". */
+/**
+ * "Written 5 hours ago" / "Written yesterday" / "Written on 21 Nov". In
+ * hours rather than "overnight": the list is written at one time of day
+ * for everyone, which is night in India and afternoon in New York.
+ */
 export function preparedLabel(preparedAt: string, now: Date = new Date()): string {
   const at = new Date(preparedAt);
   if (Number.isNaN(at.getTime())) return "Written for you";
   const hours = (now.getTime() - at.getTime()) / 3_600_000;
-  if (hours < 18) return "Written overnight";
-  if (hours < 42) return "Written yesterday";
+  if (hours < 1) return "Written just now";
+  if (hours < 24) return `Written ${Math.floor(hours)} hour${Math.floor(hours) === 1 ? "" : "s"} ago`;
+  if (hours < 48) return "Written yesterday";
   return `Written on ${at.toLocaleDateString("en-GB", { day: "numeric", month: "short" })}`;
 }
 
@@ -182,4 +187,14 @@ export function homeGreeting(input: {
     return `I checked ${lastCheck.when} and found ${found}.${isPro ? " I'll look again tonight." : ""}`;
   }
   return isPro ? "I'll run your first nightly check tonight." : "Let's find your first matches.";
+}
+
+/** The morning email's subject: the job itself when there's one, a count when there are more. */
+export function morningEmailSubject(items: Pick<MorningItem, "title" | "company">[]): string {
+  const first = items[0];
+  if (!first) return "Your applications are ready";
+  const job = `${first.title}${first.company ? ` at ${first.company}` : ""}`;
+  if (items.length === 1) return `Your application is ready: ${job}`;
+  const rest = items.length - 1;
+  return `${items.length} applications ready: ${job} and ${rest} more`;
 }

@@ -2,7 +2,9 @@ import { NextResponse } from "next/server";
 
 import { pool } from "@/lib/db/pool";
 import { prepareMorning } from "@/lib/morning/morning";
-import { MORNING_LOOKBACK_DAYS, MORNING_MIN_FIT } from "@/lib/morning/morning-core";
+import { MORNING_LOOKBACK_DAYS, MORNING_MIN_FIT, morningEmailSubject } from "@/lib/morning/morning-core";
+import { sendMorningEmail } from "@/lib/email";
+import { unsubscribePath } from "@/lib/lifecycle";
 
 export const maxDuration = 300;
 export const dynamic = "force-dynamic";
@@ -48,10 +50,12 @@ export async function GET(req: Request) {
   let members = 0;
   let written = 0;
   let skipped = 0;
+  let emailed = 0;
 
   try {
     const { rows } = await pool.query(
-      `SELECT DISTINCT u.id
+      `SELECT DISTINCT u.id, u.email, u.name,
+              EXISTS (SELECT 1 FROM rate_limits r WHERE r.key = 'email_optout:' || u.id) AS "optedOut"
          FROM users u
          JOIN discovered_jobs d ON d."userId" = u.id
         WHERE u."isPro" = true
@@ -65,7 +69,8 @@ export async function GET(req: Request) {
         LIMIT $3`,
       [MORNING_LOOKBACK_DAYS, MORNING_MIN_FIT, USERS_PER_RUN],
     );
-    const userIds = rows.map((r) => r.id as string);
+    const candidates = rows as { id: string; email: string | null; name: string | null; optedOut: boolean }[];
+    const userIds = candidates.map((r) => r.id);
 
     for (let i = 0; i < userIds.length; i += CONCURRENCY) {
       // Leave room for the last batch to finish inside the function limit.
@@ -75,6 +80,18 @@ export async function GET(req: Request) {
           try {
             const result = await prepareMorning(userId, { budgetMs: PER_USER_MS - 20_000 });
             written += result.written;
+            // One email a night at most, only when something new was
+            // written, and never to someone who unsubscribed.
+            const member = candidates.find((m) => m.id === userId);
+            if (result.items.length > 0 && member?.email && !member.optedOut) {
+              const sent = await sendMorningEmail(member.email, {
+                firstName: member.name?.trim().split(/\s+/)[0] ?? null,
+                subject: morningEmailSubject(result.items),
+                items: result.items,
+                unsubscribePath: unsubscribePath(userId),
+              }).catch(() => false);
+              if (sent) emailed++;
+            }
             skipped += result.skipped;
             members++;
           } catch (error) {
@@ -84,7 +101,7 @@ export async function GET(req: Request) {
       );
     }
 
-    return NextResponse.json({ success: true, due: userIds.length, members, written, skipped });
+    return NextResponse.json({ success: true, due: userIds.length, members, written, skipped, emailed });
   } catch (error) {
     console.error("[workly:morning] cron failed:", error);
     return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });

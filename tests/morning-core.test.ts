@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   currentMorning,
   homeGreeting,
+  morningEmailSubject,
   postingUrl,
   mergeMorning,
   pickMorningCandidates,
@@ -93,8 +94,9 @@ describe("the morning list over several nights", () => {
   });
 
   it("says when it was written", () => {
-    expect(preparedLabel("2026-11-24T00:00:00Z", NOW)).toBe("Written overnight");
-    expect(preparedLabel("2026-11-23T00:00:00Z", NOW)).toBe("Written yesterday");
+    expect(preparedLabel("2026-11-24T05:30:00Z", NOW)).toBe("Written just now");
+    expect(preparedLabel("2026-11-24T00:00:00Z", NOW)).toBe("Written 6 hours ago");
+    expect(preparedLabel("2026-11-23T01:00:00Z", NOW)).toBe("Written yesterday");
     expect(preparedLabel("2026-11-20T00:00:00Z", NOW)).toBe("Written on 20 Nov");
   });
 });
@@ -125,5 +127,14 @@ describe("postingUrl", () => {
     expect(postingUrl("javascript:alert(1)")).toBeNull();
     expect(postingUrl("not a url")).toBeNull();
     expect(postingUrl(null)).toBeNull();
+  });
+});
+
+describe("morningEmailSubject", () => {
+  it("names the job when there's one, counts when there are more", () => {
+    expect(morningEmailSubject([{ title: "Data Analyst", company: "Freshcart" }])).toBe("Your application is ready: Data Analyst at Freshcart");
+    expect(morningEmailSubject([{ title: "Data Analyst", company: null }, { title: "BI Analyst", company: "X" }, { title: "Y", company: null }])).toBe(
+      "3 applications ready: Data Analyst and 2 more",
+    );
   });
 });

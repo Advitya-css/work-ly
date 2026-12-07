@@ -105,6 +105,8 @@ async function recentCandidates(userId: string, limit: number): Promise<MorningC
 export interface PrepareResult {
   considered: number;
   written: number;
+  /** What was written tonight, for the morning email. */
+  items: MorningItem[];
   /** Listings that looked good but came out of the full check as something other than "apply". */
   skipped: number;
 }
@@ -120,7 +122,7 @@ export async function prepareMorning(
 ): Promise<PrepareResult> {
   const started = Date.now();
   const budgetMs = options.budgetMs ?? 150_000;
-  const result: PrepareResult = { considered: 0, written: 0, skipped: 0 };
+  const result: PrepareResult = { considered: 0, written: 0, skipped: 0, items: [] };
 
   const [user, profile] = await Promise.all([getUserById(userId), getFullCareerProfile(userId)]);
   if (!user || !profile.profile) return result;
@@ -196,6 +198,7 @@ export async function prepareMorning(
     }
   }
 
+  result.items = tonight;
   if (tonight.length > 0) {
     const previous = await readFile(userId);
     await writeFile(userId, mergeMorning(previous, tonight)).catch((error) =>

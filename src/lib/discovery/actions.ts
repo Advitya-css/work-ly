@@ -19,7 +19,7 @@ import {
 } from "@/lib/db/discovery";
 import { runDiscovery } from "@/lib/discovery/run";
 import { screenTopDiscovered, type DeepScreenResult } from "@/lib/discovery/deep-screen";
-import { syncCompanyBoards } from "@/lib/discovery/sync-company-boards";
+import { ensureDefaultSources } from "@/lib/discovery/default-sources";
 import { getAdapter, SOURCE_ADAPTERS } from "@/lib/discovery/registry";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { submitParseAndAnalyzeJob } from "@/lib/jobs/analyze-job";
@@ -69,42 +69,9 @@ export async function ensureDefaultSourcesAction() {
   await pool.query(`DELETE FROM discovered_jobs WHERE "sourceKind" = 'DEMO' AND "userId" = $1`, [user.id]);
 
   // All keyless boards to add
-  const keylessIds = ["remotive", "jobicy", "arbeitnow", "himalayas", "themuse", "remoteok", "workingnomads"];
-  for (const id of keylessIds) {
-    if (!existing.some((s) => s.config?.adapterId === id)) {
-      const adapter = getAdapter(id);
-      if (adapter) {
-        await createSource(user.id, {
-          kind: adapter.kind,
-          name: adapter.name,
-          config: { adapterId: adapter.id },
-          legalBasis: adapter.legalBasis,
-        });
-      }
-    }
-  }
-
-  // All API providers to add (only if configured in env, though we can add them anyway so the user sees them and can configure them)
-  
-  // Verified company career boards for the user's country (see
-  // company-boards.ts), and retired handles removed.
-  await syncCompanyBoards(user.id);
-
-  const apiIds = ["adzuna", "usajobs", "jooble", "reed", "findwork"];
-  for (const id of apiIds) {
-    if (!existing.some((s) => s.config?.adapterId === id)) {
-      const adapter = getAdapter(id);
-      // Let's add them regardless of whether they are fully configured in process.env so they appear in the UI
-      if (adapter) {
-        await createSource(user.id, {
-          kind: adapter.kind,
-          name: adapter.name,
-          config: { adapterId: adapter.id },
-          legalBasis: adapter.legalBasis,
-        });
-      }
-    }
-  }
+  // Every board Work-ly searches, plus the company boards for their
+  // country. Shared with the nightly checks (lib/discovery/default-sources).
+  await ensureDefaultSources(user.id);
 
   revalidateDiscoveryViews();
 }

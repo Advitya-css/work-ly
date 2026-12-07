@@ -199,6 +199,19 @@ export const jobicySource: JobSourceAdapter = {
 };
 
 // --- HIMALAYAS ---
+/**
+ * The search endpoint takes the role and, when we know it, the country the
+ * person can work from (Himalayas accepts country names). Without a role
+ * it falls back to browsing the newest jobs.
+ */
+export function himalayasUrl(keyword: string, homeLocation?: string | null): string {
+  if (!keyword) return "https://himalayas.app/jobs/api?limit=20";
+  const params = new URLSearchParams({ q: keyword, sort: "recent" });
+  const country = (homeLocation ?? "").split(",").pop()?.trim() ?? "";
+  if (country && /^[a-z .'-]{2,40}$/i.test(country) && !/remote|anywhere|worldwide/i.test(country)) params.set("country", country);
+  return `https://himalayas.app/jobs/api/search?${params.toString()}`;
+}
+
 export const himalayasSource: JobSourceAdapter = {
   ...sourceDefaults,
   kind: "PUBLIC_JOB_BOARD",
@@ -208,8 +221,10 @@ export const himalayasSource: JobSourceAdapter = {
   isConfigured() { return true; },
   async ingest(context: IngestContext): Promise<RawListing[]> {
     const keyword = context.query?.trim() || "";
-    const url = `https://himalayas.app/jobs/api?limit=${Math.min(context.limit, 50)}`;
-    const body = await fetchWithGuards(url);
+    // With a role to look for, use the search endpoint. The browse endpoint
+    // only returns the newest 20 jobs across every field, so filtering it
+    // for "Data Analyst" almost always left nothing.
+    const body = await fetchWithGuards(himalayasUrl(keyword, context.homeLocation));
     const parsed = JSON.parse(body);
     let jobs = parsed.jobs ?? [];
     if (keyword) {

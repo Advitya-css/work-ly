@@ -291,6 +291,86 @@ export async function sendJobWatchEmail(to: string, matches: AlertMatch[], minFi
   }
 }
 
+export interface MorningEmail {
+  firstName: string | null;
+  subject: string;
+  items: { opportunityId: string; title: string; company: string | null; fitScore: number | null; kinds: string[] }[];
+  /** A signed /api/email/unsubscribe link for this person. */
+  unsubscribePath: string;
+}
+
+const KIND_WORDS: Record<string, string> = { resume: "Resume", cover: "Cover letter", note: "Note to the hiring manager" };
+
+/**
+ * READY TO APPLY, in the inbox. Sent after the overnight job has written
+ * applications (lib/morning), at most once a night, only when there is
+ * something new. It's what brings a member back each morning; without it
+ * the list only exists for someone who already thought to open Work-ly.
+ */
+export async function sendMorningEmail(to: string, email: MorningEmail): Promise<boolean> {
+  const apiKey = (process.env.RESEND_API_KEY || "").trim();
+  if (!apiKey) {
+    console.log(`[workly:email] No RESEND_API_KEY set. Morning list for ${to} (${email.items.length} ready)`);
+    return false;
+  }
+  const appUrl = appBaseUrl();
+  const fromDomain = (process.env.RESEND_FROM_DOMAIN || "work-ly.in").replace(/^https?:\/\//, "").replace(/\/$/, "");
+  const unsubscribeUrl = `${appUrl}${email.unsubscribePath}`;
+  const count = email.items.length;
+  const rows = email.items
+    .slice(0, 3)
+    .map((item) => {
+      const href = `${appUrl}/opportunities/${encodeURIComponent(item.opportunityId)}/${item.kinds.includes("resume") ? "resume" : item.kinds[0] === "cover" ? "letter" : "note"}`;
+      const written = item.kinds.map((k) => KIND_WORDS[k] ?? k).join(" · ");
+      return `
+        <tr><td style="padding: 14px 0; border-bottom: 1px solid #eee;">
+          <div style="font-size: 15px; font-weight: 600; color: #1c1a19;"><a href="${href}" style="color: #1c1a19; text-decoration: none;">${escapeHtml(item.title)}</a>${item.company ? ` <span style="font-weight: 400; color: #6b6560;">at ${escapeHtml(item.company)}</span>` : ""}</div>
+          <div style="font-size: 13px; color: #116149; margin-top: 3px;">&#10003; ${escapeHtml(written)} written${item.fitScore != null ? ` <span style="color: #6b6560;">&middot; fit ${Math.round(item.fitScore)}</span>` : ""}</div>
+          <a href="${href}" style="display: inline-block; margin-top: 8px; font-size: 13px; font-weight: 600; color: #7a2e55; text-decoration: none;">Review and send &rarr;</a>
+        </td></tr>`;
+    })
+    .join("");
+
+  const res = await fetchWithRetry("https://api.resend.com/emails", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      from: `Work-ly <noreply@${fromDomain}>`,
+      to,
+      reply_to: BUSINESS.supportEmail,
+      subject: email.subject,
+      headers: {
+        "List-Unsubscribe": `<${unsubscribeUrl}>`,
+        "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
+      },
+      html: `
+        <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; max-width: 520px; margin: 0 auto; padding: 36px 20px;">
+          <img src="${appUrl}/workly-bot-face.png" width="56" height="56" alt="" style="display: block; margin-bottom: 12px;" />
+          <h1 style="font-size: 22px; color: #1c1a19; margin: 0 0 10px;">Hi${email.firstName ? ` ${escapeHtml(email.firstName)}` : ""}!</h1>
+          <p style="font-size: 15px; color: #3d3935; line-height: 1.55; margin: 0 0 6px;">
+            I found ${count === 1 ? "a new job" : `${count} new jobs`} that fit you, checked ${count === 1 ? "it" : "each one"} in full, and wrote your application. Read it through, then send it from the posting.
+          </p>
+          <table style="width: 100%; border-collapse: collapse; margin: 6px 0 22px;">${rows}</table>
+          <a href="${appUrl}/dashboard" style="display: inline-block; background: #7a2e55; color: #fff; padding: 12px 26px; border-radius: 10px; text-decoration: none; font-size: 14px; font-weight: 700;">
+            Open my list
+          </a>
+          <p style="font-size: 12px; color: #a89f99; margin-top: 32px; line-height: 1.45;">
+            You're getting this because you're on Work-ly Pro and these were written for you. It only comes when there's something new.<br/>
+            Work-ly, ${escapeHtml(BUSINESS.address)}.
+            <a href="${unsubscribeUrl}" style="color: #a89f99;">Unsubscribe from these emails</a>.
+          </p>
+        </div>
+      `,
+    }),
+  });
+  if (!res.ok) {
+    const body = await res.text();
+    console.error(`[workly:email] Resend API error (${res.status}):`, body);
+    return false;
+  }
+  return true;
+}
+
 export interface LifecycleEmail {
   subject: string;
   heading: string;

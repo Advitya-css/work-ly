@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { pool } from "@/lib/db/pool";
 import { runDiscovery } from "@/lib/discovery/run";
 import { screenTopDiscovered } from "@/lib/discovery/deep-screen";
+import { ensureDefaultSources } from "@/lib/discovery/default-sources";
 import { sendJobWatchEmail, type AlertMatch } from "@/lib/email";
 import { dreamJobsDueForRecheck } from "@/lib/db/readiness-snapshots";
 import { recheckReadiness } from "@/lib/insights/progress";
@@ -96,6 +97,7 @@ export async function GET(req: Request) {
       const userId = user.id as string;
       const minFit = Number(user.watchMinFit ?? 85);
       try {
+        await ensureDefaultSources(userId);
         const run = await runDiscovery(userId, { limitPerSource: 12, aiScreenLimit: 2, timeBudgetMs: 40_000 });
         await screenTopDiscovered(userId, { limit: 2, window: 8, budgetMs: 30_000 });
         const matches = await exceptionalMatches(userId, run.startedAt, minFit);
