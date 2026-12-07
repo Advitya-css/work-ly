@@ -63,6 +63,44 @@ export async function sendVerificationCodeEmail(to: string, code: string): Promi
   return true;
 }
 
+/** The code that proves a student reads their university inbox. */
+export async function sendStudentCodeEmail(to: string, code: string): Promise<boolean> {
+  const apiKey = (process.env.RESEND_API_KEY || "").trim();
+  if (!apiKey) {
+    console.log(`[workly:email] No RESEND_API_KEY set. Student code for ${to}: ${code}`);
+    return false;
+  }
+  const fromDomain = (process.env.RESEND_FROM_DOMAIN || "work-ly.in").replace(/^https?:\/\//, "").replace(/\/$/, "");
+  const res = await fetchWithRetry("https://api.resend.com/emails", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      from: `Work-ly <noreply@${fromDomain}>`,
+      to,
+      subject: `${code} is your Work-ly student code`,
+      html: `
+        <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; max-width: 480px; margin: 0 auto; padding: 40px 20px;">
+          <h1 style="font-size: 24px; color: #1c1a19; margin-bottom: 16px;">Your student discount</h1>
+          <p style="font-size: 16px; color: #6b6560; line-height: 1.5; margin-bottom: 24px;">
+            Enter this code in Work-ly to confirm you're a student. The discount is then taken off when you upgrade.
+          </p>
+          <div style="font-size: 36px; font-weight: 700; letter-spacing: 8px; color: #1c1a19; background: #f5f3f1; border-radius: 8px; padding: 20px 24px; text-align: center; margin-bottom: 24px;">
+            ${code}
+          </div>
+          <p style="font-size: 13px; color: #a89f99; margin-top: 32px; line-height: 1.4;">
+            If you didn't ask for this, you can ignore this email. The code expires in 15 minutes.
+          </p>
+        </div>
+      `,
+    }),
+  });
+  if (!res.ok) {
+    console.error(`[workly:email] Resend API error (${res.status}) sending a student code`);
+    return false;
+  }
+  return true;
+}
+
 /**
  * Sends a password reset email using the Resend API.
  */

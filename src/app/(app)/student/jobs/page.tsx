@@ -4,139 +4,92 @@ import { redirect } from "next/navigation";
 
 import { PageHeader } from "@/components/shared/page-header";
 import { SectionTabs } from "@/components/shared/section-tabs";
-import { StudentJobList } from "@/components/student/student-job-list";
 import { LegalNote, LegalDisclaimer } from "@/components/student/legal-note";
-import { StudentAutoDiscoveryCard } from "@/components/student/student-auto-discovery-card";
-import { EmptyState } from "@/components/shared/empty-state";
-import { IllustrationSearching } from "@/components/shared/empty-illustration";
+import { FindJobsButton } from "@/components/student/find-jobs-button";
+import { StudentListing } from "@/components/student/student-listing";
 import { getCurrentUser } from "@/lib/auth";
-import { getCareerProfileByUserId } from "@/lib/db/career-profile";
-import { listOpportunitiesWithJobByUserId } from "@/lib/opportunities/get-with-job";
-import { classifyStudentJob, limitsFor, rulesForCountry } from "@/lib/student/legal-limits";
-import type { OpportunityWithJob } from "@/lib/db/types";
+import { limitsFor, rulesForCountry } from "@/lib/student/legal-limits";
+import { listingView, loadStudentBoard } from "@/lib/student/student-board";
 
-export const metadata: Metadata = { title: "Campus jobs" };
+export const metadata: Metadata = { title: "Part-time jobs" };
 
-export default async function StudentJobsPage() {
+/**
+ * Part-time work a student can take alongside their course: every listing
+ * Work-ly has found that reads as part-time, best fit first, with the hours
+ * it states and the work-hour rules for where they study above the list.
+ */
+export default async function StudentPartTimePage() {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
 
-  const [profile, opportunities] = await Promise.all([
-    getCareerProfileByUserId(user.id),
-    listOpportunitiesWithJobByUserId(user.id),
-  ]);
-
-  const country = profile?.studentCountry ?? null;
+  const now = new Date();
+  const board = await loadStudentBoard(user.id, now);
+  const country = board.profile?.studentCountry ?? null;
   const rules = rulesForCountry(country);
-
-  const onCampus: OpportunityWithJob[] = [];
-  const offCampus: OpportunityWithJob[] = [];
-  for (const opportunity of opportunities) {
-    const kind = classifyStudentJob({
-      title: opportunity.job.title,
-      company: opportunity.job.company,
-      employmentType: opportunity.job.employmentType,
-      description: opportunity.job.description,
-      location: opportunity.job.location,
-      university: profile?.university ?? null,
-    });
-    if (kind === "on-campus") onCampus.push(opportunity);
-    else if (kind === "off-campus") offCampus.push(opportunity);
-  }
+  const limits = [...limitsFor(country, "off-campus"), ...limitsFor(country, "on-campus")];
+  const jobs = board.partTime.map((l) => listingView(l, board.gradYear, now));
 
   return (
     <div className="flex flex-col gap-8">
       <PageHeader
-        title="Campus jobs"
-        description="Split by where the work is, because that is what decides which rules apply to it."
+        title="Part-time jobs"
+        description={
+          board.profile?.location
+            ? `Work you can do alongside your course, near ${board.profile.location} or remote.`
+            : "Work you can do alongside your course."
+        }
       />
 
       <SectionTabs section="student" />
 
-      {!country && (
-        <div className="rounded-xl border border-border bg-muted/40 p-4">
-          <p className="text-sm text-foreground">
-            Work-ly does not know where you study, so it is not showing any work-hour limits.
-          </p>
-          <p className="mt-1.5 text-sm text-muted-foreground">
-            Those rules are national, and showing the wrong country&apos;s would be worse than showing
-            none.{" "}
-            <Link href="/student" className="font-medium text-primary underline underline-offset-4">
-              Set your country
-            </Link>
-          </p>
-        </div>
-      )}
+      <div className="flex flex-col gap-6 lg:grid lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start">
+        <section className="feature-panel flex flex-col gap-5 p-5 sm:p-6">
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <div>
+              <h2 className="font-display text-xl font-extrabold tracking-tight text-foreground">
+                {jobs.length === 0 ? "Let's find you some shifts" : `${jobs.length} part-time job${jobs.length === 1 ? "" : "s"}`}
+              </h2>
+              <p className="mt-1 text-sm text-muted-foreground">
+                {jobs.length === 0
+                  ? "Search the job boards for part-time work near you. Each job is scored against your profile."
+                  : "Best fit first. See my fit runs the full check on one job; Not for me hides it."}
+              </p>
+            </div>
+            <FindJobsButton kind="part-time" label={jobs.length === 0 ? "Find part-time jobs" : "Find more"} variant={jobs.length === 0 ? "chunky" : "chunkyOutline"} />
+          </div>
+          {jobs.length > 0 && (
+            <ul className="flex flex-col divide-y divide-border">
+              {jobs.map((job) => (
+                <StudentListing key={job.id} job={job} />
+              ))}
+            </ul>
+          )}
+        </section>
 
-      {rules?.unverified && (
-        <p className="text-sm leading-relaxed text-muted-foreground">
-          Work-ly could not confirm {rules.label} hour limits from an official page, so the notes below
-          link to the source instead of printing a figure. Repeating a number it cannot cite is not
-          something this product does.
-        </p>
-      )}
-
-      <JobGroup
-        title="On campus"
-        blurb="Roles advertised by your university or by campus services."
-        opportunities={onCampus}
-        limits={limitsFor(country, "on-campus")}
-        emptyHint="Nothing yet. Campus roles are often only listed on your university's own jobs page, which you can add as a source."
-      />
-
-      <JobGroup
-        title="Off campus"
-        blurb="Everything else within reach of where you study."
-        opportunities={offCampus}
-        limits={limitsFor(country, "off-campus")}
-        emptyHint="Nothing yet. Run Discover to pull in listings near you."
-      />
-
-      <StudentAutoDiscoveryCard type="part-time" />
-      {country && <LegalDisclaimer />}
-    </div>
-  );
-}
-
-function JobGroup({
-  title,
-  blurb,
-  opportunities,
-  limits,
-  emptyHint,
-}: {
-  title: string;
-  blurb: string;
-  opportunities: OpportunityWithJob[];
-  limits: ReturnType<typeof limitsFor>;
-  emptyHint: string;
-}) {
-  return (
-    <section className="flex flex-col gap-3">
-      <div>
-        <h2 className="text-base font-semibold text-foreground">
-          {title}
-          <span className="ml-2 text-sm font-normal text-muted-foreground">{opportunities.length}</span>
-        </h2>
-        <p className="mt-0.5 text-sm text-muted-foreground">{blurb}</p>
+        <aside className="flex flex-col gap-3">
+          <h2 className="text-sm font-semibold text-foreground">How many hours you can work</h2>
+          {!country ? (
+            <p className="text-sm leading-relaxed text-muted-foreground">
+              The rules depend on the country you study in, so Work-ly shows none until it knows it.{" "}
+              <Link href="/student#details" className="font-medium text-primary underline underline-offset-4">
+                Add where you study
+              </Link>
+            </p>
+          ) : limits.length === 0 ? (
+            <p className="text-sm leading-relaxed text-muted-foreground">
+              Work-ly doesn&apos;t have sourced rules for {rules?.label ?? "your country"} yet, so it won&apos;t guess. Your university&apos;s
+              international or careers office can tell you.
+            </p>
+          ) : (
+            <>
+              {limits.map((limit) => (
+                <LegalNote key={limit.headline} limit={limit} />
+              ))}
+              <LegalDisclaimer />
+            </>
+          )}
+        </aside>
       </div>
-
-      {/* The limit sits above the group rather than on every row. Same
-          information, read once instead of twenty times. */}
-      {limits.map((limit) => (
-        <LegalNote key={limit.headline} limit={limit} />
-      ))}
-
-      {opportunities.length === 0 ? (
-        <EmptyState
-          illustration={IllustrationSearching}
-          title={`No ${title.toLowerCase()} roles yet`}
-          description={emptyHint}
-          action={{ label: "Go to Discover", href: "/discover" }}
-        />
-      ) : (
-        <StudentJobList opportunities={opportunities} />
-      )}
-    </section>
+    </div>
   );
 }

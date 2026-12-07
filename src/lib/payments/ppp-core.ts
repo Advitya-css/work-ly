@@ -135,23 +135,25 @@ export function isPppCountry(code: string | null | undefined, customCsv?: string
 
 /**
  * Polar applies one discount per checkout.
- * Priority: active sale on that plan -> larger percentage between founding and PPP.
+ * Priority: active sale on that plan -> the largest percentage between
+ * founding, PPP and student (ties go to PPP, then student, then founding).
  */
 export function pickBestDiscount(params: {
   plan: "monthly" | "quarterly" | "yearly";
   sale: { plan: string; discountId: string } | null;
   founding: { discountId: string; percentOff: number } | null;
   ppp: { discountId: string; percentOff: number } | null;
-}): { discountId: string | null; kind: "sale" | "founding" | "ppp" | null } {
+  student?: { discountId: string; percentOff: number } | null;
+}): { discountId: string | null; kind: "sale" | "founding" | "ppp" | "student" | null } {
   if (params.sale && params.sale.plan === params.plan) {
     return { discountId: params.sale.discountId, kind: "sale" };
   }
-  if (params.ppp && params.founding) {
-    return params.ppp.percentOff >= params.founding.percentOff
-      ? { discountId: params.ppp.discountId, kind: "ppp" }
-      : { discountId: params.founding.discountId, kind: "founding" };
-  }
-  if (params.ppp) return { discountId: params.ppp.discountId, kind: "ppp" };
-  if (params.founding) return { discountId: params.founding.discountId, kind: "founding" };
-  return { discountId: null, kind: null };
+  const options = [
+    params.ppp ? { ...params.ppp, kind: "ppp" as const } : null,
+    params.student ? { ...params.student, kind: "student" as const } : null,
+    params.founding ? { ...params.founding, kind: "founding" as const } : null,
+  ].filter((o): o is NonNullable<typeof o> => o != null);
+  let best: (typeof options)[number] | null = null;
+  for (const o of options) if (!best || o.percentOff > best.percentOff) best = o;
+  return best ? { discountId: best.discountId, kind: best.kind } : { discountId: null, kind: null };
 }

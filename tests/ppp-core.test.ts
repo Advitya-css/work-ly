@@ -51,6 +51,14 @@ describe("regional PPP", () => {
     ).toEqual({ discountId: "disc_founding", kind: "founding" });
   });
 
+  it("gives a verified student their discount when it beats the others", () => {
+    const student = { discountId: "disc_student", percentOff: 50 };
+    expect(pickBestDiscount({ plan: "monthly", sale: null, founding: null, ppp: null, student })).toEqual({ discountId: "disc_student", kind: "student" });
+    expect(pickBestDiscount({ plan: "monthly", sale: null, founding: { discountId: "disc_founding", percentOff: 30 }, ppp: null, student })).toEqual({ discountId: "disc_student", kind: "student" });
+    expect(pickBestDiscount({ plan: "monthly", sale: null, founding: null, ppp: { discountId: "disc_ppp", percentOff: 60 }, student })).toEqual({ discountId: "disc_ppp", kind: "ppp" });
+    expect(pickBestDiscount({ plan: "yearly", sale: { plan: "yearly", discountId: "disc_sale" }, founding: null, ppp: null, student })).toEqual({ discountId: "disc_sale", kind: "sale" });
+  });
+
   it("formats local currency display from place and country code", () => {
     expect(countryCodeForPlace("Delhi, India")).toBe("IN");
     expect(countryCodeForPlace("London, UK")).toBe("GB");

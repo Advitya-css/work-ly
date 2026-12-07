@@ -19,7 +19,8 @@ import { isSupportedStudentCountry } from "@/lib/student/country-rules-db";
 function revalidateStudentViews() {
   revalidatePath("/student");
   revalidatePath("/student/jobs");
-  revalidatePath("/student/internships");
+  revalidatePath("/student/new-grad");
+  revalidatePath("/student/plan");
   revalidatePath("/dashboard");
   revalidatePath("/settings");
 }

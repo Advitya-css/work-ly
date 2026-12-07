@@ -10,6 +10,7 @@ import { getFoundingOffer } from "@/lib/payments/founding";
 import { getSale } from "@/lib/payments/sale";
 import { getPppContext } from "@/lib/payments/ppp";
 import { pickBestDiscount } from "@/lib/payments/ppp-core";
+import { studentDiscountFor } from "@/lib/student/discount";
 import { currentAttribution, recordFunnelStep } from "@/lib/attribution";
 import { markCheckoutOpened } from "@/lib/lifecycle";
 import { openPolarCheckout } from "@/lib/payments/checkout";
@@ -39,7 +40,7 @@ export async function createPolarCheckout(
     }
 
     // A sale on this plan (Black Friday) wins; otherwise whichever gives the
-    // buyer a better deal between Founding and regional PPP. Never stacked:
+    // buyer a better deal between Founding, regional PPP and the student discount. Never stacked:
     // Polar applies one discount per checkout.
     const profileLocationFallback =
       process.env.NODE_ENV !== "production"
@@ -48,16 +49,18 @@ export async function createPolarCheckout(
             .then((p) => p?.location ?? null)
             .catch(() => null)
         : null;
-    const [sale, founding, ppp] = await Promise.all([
+    const [sale, founding, ppp, student] = await Promise.all([
       getSale(),
       getFoundingOffer(),
       getPppContext({ profileLocationFallback }),
+      studentDiscountFor(user.id).catch(() => null),
     ]);
     const chosen = pickBestDiscount({
       plan,
       sale,
       founding,
       ppp: ppp.offer,
+      student,
     });
     const discountId = chosen.discountId;
     // The channel that first brought this buyer, carried onto the order so
@@ -80,6 +83,7 @@ export async function createPolarCheckout(
         landing: attribution?.l ?? "",
         first_touch: attribution?.t ?? "",
         ...(chosen.kind === "ppp" && ppp.countryCode ? { ppp_country: ppp.countryCode } : {}),
+        ...(chosen.kind === "student" ? { student: "verified" } : {}),
       },
       // Polar fills in {CHECKOUT_ID}. Settings uses it to confirm the payment
       // with Polar directly, so Pro shows up at once instead of waiting on

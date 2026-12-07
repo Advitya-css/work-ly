@@ -78,11 +78,12 @@ export const studentNavGroups: NavGroup[] = [
     label: null,
     items: [
       { label: "Student home", href: "/student", icon: IconStudent, area: "opportunity" },
-      { label: "Campus jobs", href: "/student/jobs", icon: IconOpportunity, area: "opportunity" },
-      { label: "Internships", href: "/student/internships", icon: IconDream, area: "dream" },
-      { label: "New grad", href: "/student/new-grad", icon: IconPathway, area: "pathway" },
+      { label: "Part-time jobs", href: "/student/jobs", icon: IconOpportunity, area: "opportunity" },
+      { label: "Graduate roles", href: "/student/new-grad", icon: IconDream, area: "dream" },
+      { label: "Ready by graduation", href: "/student/plan", icon: IconPathway, area: "pathway" },
       { label: "Applications", href: "/applications", icon: IconApplication, area: "application" },
       { label: "My profile", href: "/career-profile", icon: IconProfile, area: "career" },
+      { label: "My Pro", href: "/my-pro", icon: IconPro, area: "career" },
     ],
   },
 ];
@@ -123,7 +124,7 @@ export const CAREER_TABS: SectionTab[] = [
 
 export const STUDENT_TABS: SectionTab[] = [
   { label: "Overview", href: "/student", icon: IconStudent },
-  { label: "Campus jobs", href: "/student/jobs", icon: IconOpportunity },
-  { label: "Internships", href: "/student/internships", icon: IconDream },
-  { label: "New grad", href: "/student/new-grad", icon: IconPathway },
+  { label: "Part-time jobs", href: "/student/jobs", icon: IconOpportunity },
+  { label: "Graduate roles", href: "/student/new-grad", icon: IconDream },
+  { label: "Ready by graduation", href: "/student/plan", icon: IconPathway },
 ];
