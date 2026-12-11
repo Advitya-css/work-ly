@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 
 import { getCurrentUser } from "@/lib/auth";
+import { adminCheck, logAdminRefusal } from "@/lib/admin-auth";
 import { BUSINESS } from "@/lib/business";
 import { pool } from "@/lib/db/pool";
 import { getRefundStatus } from "@/lib/payments/refund-window";
@@ -15,11 +16,10 @@ export const dynamic = "force-dynamic";
  */
 export async function GET(req: Request) {
   const { searchParams } = new URL(req.url);
-  if (!process.env.ADMIN_SECRET || searchParams.get("key") !== process.env.ADMIN_SECRET) {
-    return new NextResponse("Unauthorized", { status: 401 });
-  }
   const me = await getCurrentUser();
-  if (!me || me.email !== BUSINESS.supportEmail) {
+  const check = adminCheck(searchParams.get("key"), me ? me.email : null);
+  if (check !== "ok") {
+    logAdminRefusal("/api/admin/refund-check", check);
     return new NextResponse("Unauthorized", { status: 401 });
   }
 

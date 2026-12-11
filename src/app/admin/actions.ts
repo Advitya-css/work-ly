@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 
 import { getCurrentUser } from "@/lib/auth";
+import { adminCheck, logAdminRefusal } from "@/lib/admin-auth";
 import { BUSINESS } from "@/lib/business";
 import { createSeatCode } from "@/lib/payments/seat-codes";
 import { randomGroupCode } from "@/lib/payments/seat-codes-core";
@@ -17,7 +18,9 @@ import { sendOutreachEmail } from "@/lib/outreach";
 async function requireAuthAdmin(formData: FormData): Promise<string> {
   const key = String(formData.get("key") ?? "");
   const user = await getCurrentUser();
-  if (!process.env.ADMIN_SECRET || key !== process.env.ADMIN_SECRET || !user || user.email !== BUSINESS.supportEmail) {
+  const check = adminCheck(key, user ? user.email : null);
+  if (check !== "ok") {
+    logAdminRefusal("admin action", check);
     redirect("/");
   }
   return key;

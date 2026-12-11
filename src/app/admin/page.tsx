@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth";
+import { adminCheck, logAdminRefusal } from "@/lib/admin-auth";
 import { pool } from "@/lib/db/pool";
 import { AdminClientActions } from "./client-actions";
 import { Users, Crown, Map, Activity } from "lucide-react";
@@ -40,11 +41,20 @@ export default async function AdminDashboard({
   // Promise itself gave undefined, so this page 404'd for everyone.
   const searchParams = await searchParamsPromise;
   // 1. Double Security Check (Secret Key + Admin Email)
-  const key = searchParams.key;
-  if (key !== process.env.ADMIN_SECRET) return notFound();
-
+  const rawKey = searchParams.key;
   const user = await getCurrentUser();
-  if (!user || user.email !== BUSINESS.supportEmail) return notFound();
+  const check = adminCheck(rawKey, user ? user.email : null);
+  if (check !== "ok") {
+    logAdminRefusal("/admin", check);
+    // A wrong key is a plain "not found", so the page gives nothing away.
+    // With the right key, say what's missing instead of a 404 that looks
+    // like a broken page.
+    if (check === "signed-out" || check === "wrong-account") return <AdminSignIn signedIn={check === "wrong-account"} />;
+    return notFound();
+  }
+  // From here on, the key exactly as the secret has it (a "+" that arrived
+  // as a space is put back) for the forms and buttons below.
+  const key = (process.env.ADMIN_SECRET ?? "").trim().replace(/^(["'])(.*)\1$/, "$2").trim();
 
   // 2. Fetch Stats
   const { rows: stats } = await pool.query(`
@@ -749,6 +759,22 @@ export default async function AdminDashboard({
           )}
         </div>
       </div>
+    </div>
+  );
+}
+
+function AdminSignIn({ signedIn }: { signedIn: boolean }) {
+  return (
+    <div className="mx-auto flex min-h-[60vh] max-w-md flex-col justify-center gap-3 px-6">
+      <h1 className="text-xl font-semibold text-foreground">Admin</h1>
+      <p className="text-sm leading-relaxed text-muted-foreground">
+        {signedIn
+          ? `You're signed in with a different account. Sign out, sign in as ${BUSINESS.supportEmail}, then open this link again.`
+          : `Sign in as ${BUSINESS.supportEmail}, then open this link again.`}
+      </p>
+      <a href="/login" className="text-sm font-medium text-primary underline underline-offset-4">
+        Go to sign in
+      </a>
     </div>
   );
 }

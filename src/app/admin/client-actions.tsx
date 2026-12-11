@@ -12,7 +12,7 @@ export function AdminClientActions({ adminKey }: { adminKey: string }) {
   const handleGenerateCodes = async () => {
     setLoadingCodes(true);
     try {
-      const res = await fetch(`/api/admin/generate-codes?key=${adminKey}`, { method: "POST" });
+      const res = await fetch(`/api/admin/generate-codes?key=${encodeURIComponent(adminKey)}`, { method: "POST" });
       if (res.ok) {
         setCodesGenerated(true);
         setTimeout(() => setCodesGenerated(false), 3000);
@@ -26,7 +26,7 @@ export function AdminClientActions({ adminKey }: { adminKey: string }) {
   const handleExportEmails = async () => {
     setDownloading(true);
     try {
-      const res = await fetch(`/api/admin/export?key=${adminKey}`);
+      const res = await fetch(`/api/admin/export?key=${encodeURIComponent(adminKey)}`);
       if (res.ok) {
         const text = await res.text();
         const blob = new Blob([text], { type: 'text/csv' });

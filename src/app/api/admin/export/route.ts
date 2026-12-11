@@ -1,17 +1,14 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
+import { adminCheck, logAdminRefusal } from "@/lib/admin-auth";
 import { pool } from "@/lib/db/pool";
 
 export async function GET(req: Request) {
   const { searchParams } = new URL(req.url);
-  const key = searchParams.get("key");
-  
-  if (key !== process.env.ADMIN_SECRET) {
-    return new NextResponse("Unauthorized", { status: 401 });
-  }
-
-  const user = await getCurrentUser();
-  if (!user || user.email !== "advitya@work-ly.in") {
+  const me = await getCurrentUser();
+  const check = adminCheck(searchParams.get("key"), me ? me.email : null);
+  if (check !== "ok") {
+    logAdminRefusal("/api/admin/export", check);
     return new NextResponse("Unauthorized", { status: 401 });
   }
 
