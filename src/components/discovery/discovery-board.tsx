@@ -15,6 +15,7 @@ import {
   Radar,
   Info,
   CheckCircle2,
+  ScanSearch,
 } from "lucide-react";
 
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -611,9 +612,15 @@ function DiscoveryCard({
               </a>
             </Button>
           ) : (
-            <Button type="button" size="sm" onClick={analyze} disabled={pending}>
-              {busy === "track" ? <WorklyLoader className="animate-spin" /> : null}
-              {busy === "track" ? "Analyzing… about 30 seconds" : "Analyze & track"}
+            // Same width busy or not: the label used to grow into "Analyzing…
+            // about 30 seconds" and push the buttons beside it along, which
+            // left a smeared double image of them mid-click.
+            <Button type="button" size="sm" onClick={analyze} disabled={pending} aria-live="polite">
+              {busy === "track" ? <WorklyLoader className="animate-spin" /> : <ScanSearch aria-hidden />}
+              <span className="grid">
+                <span className={cn("col-start-1 row-start-1", busy === "track" && "invisible")}>Analyze &amp; track</span>
+                <span className={cn("col-start-1 row-start-1", busy !== "track" && "invisible")}>Analyzing…</span>
+              </span>
             </Button>
           )}
           <Button type="button" size="sm" variant="ghost" onClick={alreadyApplied} disabled={pending} title="Logs it in Applications and stops showing this role">
@@ -634,6 +641,7 @@ function DiscoveryCard({
           </Button>
         </div>
         <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+          {busy === "track" && <span className="text-foreground/80">Reading it against your resume, about 30 seconds ·</span>}
           {age != null && <span>{age === 0 ? "Posted today" : `Posted ${age}d ago`}</span>}
           {age != null && <span aria-hidden>·</span>}
           <span title={SOURCE_KIND_LABEL[job.sourceKind]}>via {job.sourceName}</span>

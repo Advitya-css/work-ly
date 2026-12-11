@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { isHiddenRole, roleKey } from "@/lib/discovery/hidden-roles-core";
-import { entryVariant, isCareerChange } from "@/lib/discovery/pivot-core";
+import { entryVariant, fromOldField, isCareerChange } from "@/lib/discovery/pivot-core";
 
 describe("roleKey / isHiddenRole", () => {
   it("treats the same role from another board or a repost as the same role", () => {
@@ -38,5 +38,19 @@ describe("isCareerChange", () => {
   it("suggests the entry level of the new role", () => {
     expect(entryVariant("UX Designer")).toBe("Junior UX Designer");
     expect(entryVariant("Associate Product Manager")).toBeNull();
+  });
+});
+
+describe("fromOldField", () => {
+  const past = ["Tech Lead", "Software Engineer"];
+  it("hides jobs like the ones a career changer is leaving", () => {
+    expect(fromOldField("Software Developer", ["UX designer"], past)).toBe(true);
+    expect(fromOldField("Senior Software Engineer", ["UX designer"], past)).toBe(true);
+  });
+  it("keeps jobs in the new field, and jobs that are neither", () => {
+    expect(fromOldField("Junior UX Designer", ["UX designer"], past)).toBe(false);
+    expect(fromOldField("Product Designer", ["UX designer"], past)).toBe(false);
+    expect(fromOldField("Barista", ["UX designer"], past)).toBe(false);
+    expect(fromOldField("Software Developer", [null], past)).toBe(false);
   });
 });

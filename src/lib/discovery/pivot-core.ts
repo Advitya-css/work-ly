@@ -24,3 +24,17 @@ export function entryVariant(role: string): string | null {
   if (!r || /\b(junior|jr|entry|associate|intern|graduate|trainee|apprentice)\b/i.test(r)) return null;
   return `Junior ${r}`;
 }
+
+/**
+ * For someone changing careers: a listing from the field they're leaving.
+ * Its title is like a role they've had and unlike any role they want, so
+ * it stays off their board even when it was found before the change.
+ */
+export function fromOldField(
+  title: string,
+  targets: (string | null | undefined)[],
+  pastTitles: (string | null | undefined)[],
+): boolean {
+  if (!targets.some((t) => t?.trim()) || titleIsRelevant(title, targets)) return false;
+  return pastTitles.some((p) => Boolean(p?.trim()) && titleIsRelevant(title, [p]));
+}

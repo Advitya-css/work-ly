@@ -15,7 +15,7 @@ import { matchesLocationPreference } from "@/lib/jobs/location-match";
 import { listDiscoveredJobsByUserId, listSourcesByUserId, getLatestRun } from "@/lib/db/discovery";
 import { listHiddenRoleKeys } from "@/lib/discovery/hidden-roles";
 import { isHiddenRole } from "@/lib/discovery/hidden-roles-core";
-import { isCareerChange } from "@/lib/discovery/pivot-core";
+import { fromOldField, isCareerChange } from "@/lib/discovery/pivot-core";
 import { TargetRoleCard } from "@/components/discovery/target-role-card";
 import { profileSearchText } from "@/lib/discovery/profile-text";
 import { isStale } from "@/lib/discovery/sort";
@@ -48,9 +48,22 @@ export default async function DiscoverPage() {
     listHiddenRoleKeys(user.id),
   ]);
 
+  const targetRole = careerGoal?.primaryTargetRole || careerGoal?.targetRole || null;
+  const pastTitles = [profile.profile?.currentRole, ...profile.experiences.slice(0, 3).map((e) => e.title)];
+  const changingCareer = isCareerChange(targetRole, pastTitles);
+  const targets = [targetRole, ...(careerGoal?.secondaryTargetRoles ?? [])];
+  let oldFieldHidden = 0;
+
   const jobs = rawJobs.filter(job => {
     // Roles they've applied to or turned down, from any board.
     if (isHiddenRole(job, hiddenRoles)) return false;
+    // Changing careers: listings from the field they're leaving, including
+    // ones found before they changed their target role. One they've already
+    // opened stays, so nothing they're working on disappears.
+    if (changingCareer && !job.convertedOpportunityId && fromOldField(job.title, targets, pastTitles)) {
+      oldFieldHidden++;
+      return false;
+    }
     // Old listings are almost always filled or zombie reposts. They stay in
     // the database (and come back if a source re-lists them with a fresh
     // date) but are not shown as opportunities.
@@ -107,11 +120,6 @@ export default async function DiscoverPage() {
     profileValues: profile.workValues.map((v) => ({ value: v.value, confidence: v.confidence })),
   };
 
-  const targetRole = careerGoal?.primaryTargetRole || careerGoal?.targetRole || null;
-  const changingCareer = isCareerChange(targetRole, [
-    profile.profile?.currentRole,
-    ...profile.experiences.slice(0, 3).map((e) => e.title),
-  ]);
   const evidenceText = [
     ...profile.experiences.map((e) => `${e.title} ${e.description ?? ""}`),
     ...profile.projects.map((p) => `${p.name} ${p.description ?? ""}`),
@@ -153,6 +161,11 @@ export default async function DiscoverPage() {
 
       <div className="-mt-1 flex flex-col gap-1.5">
         {!profile.profile?.isStudent && <TargetRoleCard targetRole={targetRole} changingCareer={changingCareer} />}
+        {oldFieldHidden > 0 && (
+          <p className="pl-6 text-xs text-muted-foreground">
+            {oldFieldHidden === 1 ? "1 job" : `${oldFieldHidden} jobs`} from your old field, found before you changed roles, {oldFieldHidden === 1 ? "is" : "are"} hidden.
+          </p>
+        )}
         <PersonalizeMatches key={latestRun?.id ?? "none"} pending={pendingScreens} runKey={latestRun?.id ?? "none"} />
       </div>
 
