@@ -9,7 +9,7 @@ export default function PrivacyPolicy() {
   return (
     <div className="flex flex-col gap-6 text-muted-foreground">
       <h1 className="font-serif text-4xl text-foreground mb-4">Privacy Policy</h1>
-      <p className="text-sm italic">Last updated: November 24, 2026</p>
+      <p className="text-sm italic">Last updated: December 11, 2026</p>
 
       <p>
         Work-ly (work-ly.in) is operated by Advitya Bansal, based in India. Work-ly is used by people around the
@@ -26,7 +26,7 @@ export default function PrivacyPolicy() {
       <p><strong className="text-foreground">Account data:</strong> your name, email, and password (stored as a salted hash). If you sign in with Google, we store the basic profile information Google shares.</p>
       <p><strong className="text-foreground">Career data:</strong> your uploaded résumé/CV and its extracted contents, plus anything you add or edit yourself: work history, education, skills, career goals, and (in Student Mode) visa/work-hour preferences.</p>
       <p><strong className="text-foreground">Application data:</strong> jobs you save, apply to, or track, and any notes you add.</p>
-      <p><strong className="text-foreground">Usage &amp; device data:</strong> pages visited, features used, IP address, and similar technical data, used for security (like rate-limiting) and diagnostics.</p>
+      <p><strong className="text-foreground">Usage &amp; device data:</strong> pages visited, features used, IP address, and similar technical data, used for security (like rate-limiting) and diagnostics. When you&apos;re signed in, we also record which Work-ly features you open, how long you actively spend on each, and when you click a Pro-only button. We never record what you type or what&apos;s on the page.</p>
       <p><strong className="text-foreground">The Work-ly browser extension:</strong> on the job sites it supports, it reads the job posting on the page you are viewing so it can show the &quot;Should I apply?&quot; button. It collects nothing and sends nothing by itself. Only when you press the button does it open Work-ly with that posting filled in, carried in the link&apos;s fragment (the part after #), which your browser never sends to any server. Nothing reaches us until you review the form and press Analyze. It has no analytics, and it keeps only a setting for which Work-ly address to open and, in the page&apos;s own session storage, which postings you hid.</p>
       <p>
         Please don&apos;t include government ID numbers, payment details, or health information in your résumé or
@@ -40,12 +40,13 @@ export default function PrivacyPolicy() {
         <li>To show job opportunities and calculate Fit/Priority scores and skills-gap analysis based on your profile.</li>
         <li>To let you save, apply to, and track opportunities, and to generate AI-assisted content you request, like a tailored cover letter.</li>
         <li>To send service-related emails (via our email provider) and secure the service against fraud and abuse.</li>
+        <li>To improve Work-ly and to send you occasional emails about the features you use most. Every such email has an unsubscribe link, and unsubscribing stops them.</li>
         <li>To maintain, diagnose, and improve Work-ly, and to comply with legal obligations.</li>
       </ul>
       <p>
         <strong className="text-foreground">We don&apos;t use your career data to serve you third-party ads, and we
         don&apos;t sell your personal information.</strong> If you&apos;re in the EU/UK, we rely on contract
-        performance, our legitimate interests (security and improvement), your consent (for optional features), and
+        performance, our legitimate interests (security, improvement and relevant emails about features you use), your consent (for optional features), and
         legal obligation as our bases for processing.
       </p>
 

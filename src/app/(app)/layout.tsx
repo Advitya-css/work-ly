@@ -15,6 +15,7 @@ import { summaryWithin } from "@/lib/saved-outputs";
 import { foundingOfferLine } from "@/lib/payments/founding";
 import { EMPTY_COUNTS } from "@/lib/saved-work-core";
 import { PendingCodeCard } from "@/components/offers/pending-code-card";
+import { ActivityTracker } from "@/components/activity/activity-tracker";
 
 export default async function AppLayout({ children }: { children: ReactNode }) {
   const user = await getCurrentUser();
@@ -54,6 +55,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
         )}
         {onReferral && user.proUntil && <ReferralBanner endsAt={user.proUntil} offerLine={offerLine} />}
         <PendingCodeCard />
+        <ActivityTracker />
         {children}
         {user.isPro ? (
           <FeedbackButton />

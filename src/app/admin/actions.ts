@@ -5,11 +5,12 @@ import { revalidatePath } from "next/cache";
 
 import { getCurrentUser } from "@/lib/auth";
 import { adminCheck, logAdminRefusal } from "@/lib/admin-auth";
-import { BUSINESS } from "@/lib/business";
 import { createSeatCode } from "@/lib/payments/seat-codes";
 import { randomGroupCode } from "@/lib/payments/seat-codes-core";
 import { setSprintCapacity, setSprintStatus } from "@/lib/sprint";
 import { sendOutreachEmail } from "@/lib/outreach";
+import { markInterestSent, setRuleApproved } from "@/lib/activity/activity";
+import { isFeatureKey } from "@/lib/activity/activity-core";
 
 /**
  * Admin-only actions for the /admin page: the same double check as the
@@ -72,8 +73,22 @@ export async function sendOutreachAction(
     allowRepeatToday: formData.get("repeat") === "on",
   });
   if (!result.ok) return { error: result.error };
+  // An email from the interest list: remember which feature it was about,
+  // so the automatic emails never send the same one again.
+  const feature = String(formData.get("feature") ?? "");
+  const userId = String(formData.get("userId") ?? "");
+  if (userId && isFeatureKey(feature)) await markInterestSent(userId, feature).catch(() => undefined);
   revalidatePath("/admin");
   return { sent: to };
+}
+
+/** Approve an automatic interest email's wording and switch it on, or switch it off. */
+export async function setInterestRuleAction(formData: FormData): Promise<void> {
+  const key = await requireAuthAdmin(formData);
+  const feature = String(formData.get("feature") ?? "");
+  if (isFeatureKey(feature)) await setRuleApproved(feature, formData.get("on") === "1");
+  revalidatePath("/admin");
+  redirect(`/admin?key=${encodeURIComponent(key)}#interest-rules`);
 }
 
 export interface CheckoutCheckRow {

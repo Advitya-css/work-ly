@@ -1,10 +1,14 @@
 import { notFound } from "next/navigation";
+import { cookies } from "next/headers";
+import { PRESENT_COOKIE } from "@/lib/admin/present";
+import { loadOverview } from "@/lib/admin/overview";
+import { AdminTabs, PresentToggle } from "./admin-shell";
+import { BarList, DailyBars, FunnelBars, HeatGrid, ORANGE, Spark } from "./charts";
 import { getCurrentUser } from "@/lib/auth";
 import { adminCheck, logAdminRefusal } from "@/lib/admin-auth";
 import { pool } from "@/lib/db/pool";
 import { AdminClientActions } from "./client-actions";
-import { Users, Crown, Map, Activity } from "lucide-react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Activity } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { BUSINESS } from "@/lib/business";
 import { getRefundStatus } from "@/lib/payments/refund-window";
@@ -21,9 +25,24 @@ import { PARTNER_PERCENT, partnerSource } from "@/lib/partners-core";
 import { SPRINT_STATUS_LABEL } from "@/lib/sprint-core";
 import { PRO_SOURCE_ORDER, PRO_SOURCE_TITLE, proSource, type ProSourceKind } from "@/lib/pro-source";
 import { isDisposableEmail } from "@/lib/disposable-email";
-import { createSeatCodeAction, markSprintDeliveredAction, setSprintCapacityAction } from "./actions";
+import { createSeatCodeAction, markSprintDeliveredAction, setInterestRuleAction, setSprintCapacityAction } from "./actions";
 import { OutboxForm } from "./outbox-form";
 import { FoundingTenQueue } from "./founding-ten-queue";
+import { InterestLeads } from "./interest-leads";
+import { loadEngagement, loadInterest } from "@/lib/activity/activity";
+import {
+  FEATURES,
+  FEATURE_KEYS,
+  RULE_DAILY_CAP,
+  RULE_GAP_DAYS,
+  RULE_TRIGGER_TEXT,
+  hasPitch,
+  interestEmail,
+  maskEmail,
+  pickRuleEmail,
+  timeLabel,
+  type FeatureKey,
+} from "@/lib/activity/activity-core";
 import { CheckoutCheck } from "./checkout-check";
 import { foundingTenQueue } from "@/lib/founding-ten";
 import { HEAT_LABEL, HEAT_ORDER } from "@/lib/founding-ten-core";
@@ -157,6 +176,26 @@ export default async function AdminDashboard({
     proCounts.set(k, (proCounts.get(k) ?? 0) + 1);
   }
 
+  // What people spend their time on, and who looks closest to paying.
+  const interest = await loadInterest().catch((e) => {
+    console.warn("[workly:admin] interest:", e instanceof Error ? e.message : e);
+    return { leads: [], totals: [], approved: new Set<FeatureKey>() };
+  });
+  const interestLeads = interest.leads.filter((l) => l.standing !== "pro");
+  const ruleFeatures = FEATURE_KEYS.filter((k) => hasPitch(k) && FEATURES[k].access !== "free");
+  const ruleMatches = (feature: FeatureKey) =>
+    interestLeads.filter(
+      (l) =>
+        pickRuleEmail({
+          uses: l.uses,
+          standing: l.standing,
+          optedOut: l.optedOut,
+          sentFor: new Set(l.sentFor),
+          lastSentAt: l.lastInterestAt,
+          approved: new Set([feature]),
+        }) === feature,
+    ).length;
+
   // 3. Fetch Paginated Users (Safe for scaling)
   const page = Number(searchParams.page) || 1;
   const limit = 50;
@@ -178,589 +217,876 @@ export default async function AdminDashboard({
     LIMIT $1 OFFSET $2
   `, [limit, offset]);
 
+  // Present mode hides every email and name, for showing this page to someone.
+  const present = (await cookies()).get(PRESENT_COOKIE)?.value === "1";
+  const m = (e: string | null | undefined) => (present ? maskEmail(e ?? "") : (e ?? ""));
+
+  // The overview: history from Work-ly's own tables, plus the activity tracker's daily totals.
+  const now = new Date();
+  const [overview, engagement] = await Promise.all([
+    loadOverview(30, now).catch(() => ({ signups: [], checks: [], funnel: { signedUp: 0, addedResume: 0, checkedJob: 0, triedPro: 0, paid: 0 } })),
+    loadEngagement(30, now).catch(() => ({ daily: [], hours: Array.from({ length: 7 }, () => Array<number>(24).fill(0)) })),
+  ]);
+  const sum = (rows: { count: number }[]) => rows.reduce((a, r) => a + r.count, 0);
+  const newThisWeek = sum(overview.signups.slice(-7));
+  const newLastWeek = sum(overview.signups.slice(-14, -7));
+  const delta = (a: number, b: number) => (b > 0 ? `${a >= b ? "+" : ""}${Math.round(((a - b) / b) * 100)}%` : "");
+  const nowSecs = now.getTime() / 1000;
+  const activeWithin = (days: number) => interest.leads.filter((l) => l.lastSeen && nowSecs - l.lastSeen < days * 86_400).length;
+  const activeToday = activeWithin(1);
+  const active7 = activeWithin(7);
+  const active30 = activeWithin(30);
+  const secs7 = engagement.daily.slice(-7).reduce((a, d) => a + d.secs, 0);
+  const ups7 = engagement.daily.slice(-7).reduce((a, d) => a + d.upgrades, 0);
+  const warmLeads = interestLeads.filter((l) => l.score >= 15).length;
+  const checkoutLeads = interestLeads.filter((l) => l.checkoutOpen).length;
+  const trialEndedLeads = interestLeads.filter((l) => l.standing === "trial_ended").length;
+
   return (
-    <div className="min-h-screen bg-zinc-950 text-zinc-50 p-6 md:p-12">
-      <div className="max-w-6xl mx-auto space-y-8">
-        
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div>
-            <h1 className="text-3xl font-bold tracking-tight text-white">Command Center</h1>
-            <p className="text-zinc-400 mt-1">Total visibility into Work-ly's growth.</p>
-          </div>
-          <AdminClientActions adminKey={key as string} />
-        </div>
-
-        <div className="grid gap-4 md:grid-cols-3">
-          <Card className="bg-zinc-900 border-zinc-800">
-            <CardHeader className="flex flex-row items-center justify-between pb-2">
-              <CardTitle className="text-sm font-medium text-zinc-400">Total Users</CardTitle>
-              <Users className="size-4 text-zinc-500" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold text-white">{total_users}</div>
-            </CardContent>
-          </Card>
-          <Card className="bg-zinc-900 border-zinc-800">
-            <CardHeader className="flex flex-row items-center justify-between pb-2">
-              <CardTitle className="text-sm font-medium text-zinc-400">Pro Accounts</CardTitle>
-              <Crown className="size-4 text-yellow-500" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold text-white">{pro_users}</div>
-            </CardContent>
-          </Card>
-          <Card className="bg-zinc-900 border-zinc-800">
-            <CardHeader className="flex flex-row items-center justify-between pb-2">
-              <CardTitle className="text-sm font-medium text-zinc-400">Pathways Generated</CardTitle>
-              <Map className="size-4 text-primary" />
-            </CardHeader>
-            <CardContent>
-              <div className="text-2xl font-bold text-white">{total_pathways}</div>
-            </CardContent>
-          </Card>
-        </div>
-
-        <section className="rounded-xl border border-zinc-800 bg-zinc-900/50 p-6 space-y-4">
-          <div className="flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
+    <div className="min-h-screen bg-zinc-950 text-zinc-50 antialiased">
+      <div className="mx-auto flex max-w-7xl flex-col gap-6 px-4 pb-16 pt-8 md:px-10">
+        <header className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
+          <div className="flex items-center gap-3">
+            <span className="grid size-10 place-items-center rounded-xl bg-primary/20 ring-1 ring-primary/30">
+              <Activity className="size-5 text-primary" aria-hidden />
+            </span>
             <div>
-              <h2 className="text-lg font-semibold text-white">Revenue vs {dollars(PLAN_GOAL_USD)} by 31 Dec</h2>
-              <p className="text-sm text-zinc-400">
-                Paid orders since 28 Sep minus refunds, before {BUSINESS.paymentProvider}&apos;s fees.
-                {plan.week ? ` Week ${plan.week.week}: ${plan.week.job}.` : ""} {plan.daysLeft} days left.
+              <h1 className="text-2xl font-semibold tracking-tight text-white">Command Center</h1>
+              <p className="flex items-center gap-2 text-sm text-zinc-400">
+                <span className="relative flex size-2">
+                  <span className="absolute inline-flex size-full animate-ping rounded-full bg-emerald-400 opacity-60 motion-reduce:hidden" />
+                  <span className="relative inline-flex size-2 rounded-full bg-emerald-400" />
+                </span>
+                Live · {now.toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Asia/Kolkata" })} IST
               </p>
             </div>
-            <p className="text-3xl font-bold tabular-nums text-white">{usd(Math.round(plan.bankedUsd * 100))}</p>
           </div>
-          <div className="h-3 w-full overflow-hidden rounded-full bg-zinc-800" role="img" aria-label={`${plan.goalPct}% of the goal`}>
-            <div className="h-full rounded-full bg-primary" style={{ width: `${Math.max(1, plan.goalPct)}%` }} />
+          <div className="flex flex-wrap items-center gap-2">
+            <PresentToggle on={present} />
+            {!present && <AdminClientActions adminKey={key as string} />}
           </div>
-          <div className="grid gap-3 text-sm sm:grid-cols-3">
-            <p className="rounded-md border border-zinc-800 bg-zinc-950 p-3 text-zinc-300">
-              Plan says today: <span className="font-semibold text-white">{dollars(plan.targetTodayUsd)}</span>
-            </p>
-            <p className="rounded-md border border-zinc-800 bg-zinc-950 p-3 text-zinc-300">
-              {plan.aheadUsd >= 0 ? "Ahead by " : "Behind by "}
-              <span className={plan.aheadUsd >= 0 ? "font-semibold text-green-400" : "font-semibold text-amber-400"}>
-                {dollars(Math.abs(plan.aheadUsd))}
-              </span>
-            </p>
-            <p className="rounded-md border border-zinc-800 bg-zinc-950 p-3 text-zinc-300">
-              Checkpoint 30 Nov: <span className="font-semibold text-white">{dollars(PLAN_CHECKPOINT.usd)}</span>
-              {revenue && revenue.refundedCents > 0 ? ` · refunds ${usd(revenue.refundedCents)}` : ""}
-            </p>
-          </div>
-          {sales && (
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead className="text-left text-zinc-400">
-                  <tr>
-                    <th className="py-2 pr-4 font-medium">Sold since 28 Sep</th>
-                    <th className="py-2 pr-4 text-right font-medium">Orders</th>
-                    <th className="py-2 text-right font-medium">Revenue</th>
-                  </tr>
-                </thead>
-                <tbody className="tabular-nums">
-                  <tr className="border-t border-zinc-800">
-                    <td className="py-2 pr-4 text-white">Pro plans (Monthly, 3-Month, Yearly)</td>
-                    <td className="py-2 pr-4 text-right">{Math.max(0, (revenue?.orders ?? 0) - offerOrders)}</td>
-                    <td className="py-2 text-right">{usd(Math.max(0, (revenue?.paidCents ?? 0) - offerCents))}</td>
-                  </tr>
-                  {OFFER_KEYS.map((k) => (
-                    <tr key={k} className="border-t border-zinc-800">
-                      <td className="py-2 pr-4 text-white">
-                        {OFFERS[k].name} <span className="text-zinc-500">({OFFERS[k].price})</span>
-                      </td>
-                      <td className="py-2 pr-4 text-right">{sales[k].orders}</td>
-                      <td className="py-2 text-right">{usd(sales[k].cents)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </section>
+        </header>
 
-        <section id="checkout-check" className="rounded-xl border border-zinc-800 bg-zinc-900/50 p-6 space-y-4">
-          <div className="flex flex-col gap-1">
-            <h2 className="text-lg font-semibold text-white">Is checkout working?</h2>
-            <p className="text-sm text-zinc-400">
-              Opens a real checkout for each plan on your own account (nothing is charged; unpaid checkouts expire) and shows
-              Polar&apos;s actual answer if one fails.
-            </p>
-          </div>
-          <CheckoutCheck adminKey={key as string} />
-        </section>
+        <AdminTabs
+          tabs={[
+            {
+              id: "overview",
+              label: "Overview",
+              content: (
+                <>
+                  <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+                    <Kpi label="Users" value={Number(total_users).toLocaleString("en-US")} note={`+${newThisWeek} this week${newLastWeek ? ` · ${delta(newThisWeek, newLastWeek)} vs last` : ""}`}>
+                      <Spark values={overview.signups.map((d) => d.count)} label="Sign-ups per day, last 30 days" />
+                    </Kpi>
+                    <Kpi label="Active people" value={String(active7)} note={`${activeToday} today · ${active30} in 30 days`}>
+                      <Spark values={engagement.daily.map((d) => d.people)} label="Active people per day" />
+                    </Kpi>
+                    <Kpi label="Time in app, 7 days" value={timeLabel(secs7)} note={active7 ? `${timeLabel(secs7 / Math.max(1, active7))} per active person` : "Recording since this deploy"}>
+                      <Spark values={engagement.daily.map((d) => d.secs)} label="Active time per day" />
+                    </Kpi>
+                    <Kpi label="Pro clicks, 7 days" value={String(ups7)} note="Locked Pro buttons clicked">
+                      <Spark values={engagement.daily.map((d) => d.upgrades)} color={ORANGE} label="Pro clicks per day" />
+                    </Kpi>
+                    <Kpi label="Pro accounts" value={String(pro_users)} note={`${overview.funnel.paid} have paid · ${Number(total_pathways)} pathways made`} />
+                    <Kpi label="Revenue since 28 Sep" value={usd(Math.round(plan.bankedUsd * 100))} note={`${plan.goalPct}% of ${dollars(PLAN_GOAL_USD)} · ${plan.daysLeft} days left`} />
+                    <Kpi label="Sign-up to paid" value={pct(overview.funnel.paid, overview.funnel.signedUp)} note={`${overview.funnel.paid} of ${overview.funnel.signedUp} accounts`} />
+                    <Kpi label="Warm leads" value={String(warmLeads)} note={`${checkoutLeads} opened checkout · ${trialEndedLeads} trial ended`} />
+                  </div>
 
-        <section id="founding-ten" className="rounded-xl border border-zinc-800 bg-zinc-900/50 p-6 space-y-4">
-          <div className="flex flex-col gap-1">
-            <h2 className="text-lg font-semibold text-white">Founding ten: personal emails</h2>
-            <p className="text-sm text-zinc-400">
-              Free accounts worth a personal note, hottest first, each with an email already written from what they did. Open
-              one, read it, edit if you like, press Send. {sentToday} of {OUTREACH_DAILY_CAP} sent today; aim for 15-20 a day
-              and answer every reply the same day.
-              {queue.offer ? "" : " No founding offer is live in Polar, so the emails don't mention one."}
-            </p>
-            <p className="text-xs text-zinc-500">
-              {HEAT_ORDER.map((h) => `${HEAT_LABEL[h]}: ${queue.rows.filter((r) => r.heat === h).length}`).join(" · ")}
-            </p>
-          </div>
-          <FoundingTenQueue
-            adminKey={key as string}
-            items={queue.rows.map((r) => ({ ...r, signedUp: r.signedUp.toISOString() }))}
-          />
-        </section>
+                  <div className="grid gap-6 lg:grid-cols-2">
+                    <Panel title="Sign-ups" description="New accounts per day, last 30 days." aside={`${sum(overview.signups)} in 30 days`}>
+                      <DailyBars data={overview.signups.map((d) => ({ day: d.day, value: d.count }))} label="Sign-ups per day" />
+                    </Panel>
+                    <Panel title="Jobs checked" description="Job postings people checked with Work-ly per day." aside={`${sum(overview.checks)} in 30 days`}>
+                      <DailyBars data={overview.checks.map((d) => ({ day: d.day, value: d.count }))} label="Jobs checked per day" />
+                    </Panel>
+                    <Panel title="Active people" description="Signed-in people who used Work-ly each day." aside={`${active30} in 30 days`}>
+                      <DailyBars data={engagement.daily.map((d) => ({ day: d.day, value: d.people }))} label="Active people per day" />
+                    </Panel>
+                    <Panel title="Pro clicks" description="Times a locked Pro button opened the upgrade window, per day." aside={`${sum(engagement.daily.map((d) => ({ count: d.upgrades })))} in 30 days`}>
+                      <DailyBars data={engagement.daily.map((d) => ({ day: d.day, value: d.upgrades }))} color={ORANGE} label="Pro clicks per day" />
+                    </Panel>
+                  </div>
 
-        <section id="outbox" className="rounded-xl border border-zinc-800 bg-zinc-900/50 p-6 space-y-4">
-          <div>
-            <h2 className="text-lg font-semibold text-white">Email someone</h2>
-            <p className="text-sm text-zinc-400">
-              One personal email at a time, from advitya@work-ly.in through Resend. {sentToday} of {OUTREACH_DAILY_CAP} sent today.
-              Use &quot;Email&quot; next to anyone in the user list below to fill in their address.
-            </p>
-          </div>
-          <OutboxForm adminKey={key as string} initialTo={emailTo} addressOk={addressLooksComplete(BUSINESS.address)} />
-          {sentRecently.length > 0 && (
-            <details className="text-sm text-zinc-400">
-              <summary className="cursor-pointer text-zinc-300">Sent recently ({sentRecently.length})</summary>
-              <ul className="mt-2 space-y-1">
-                {sentRecently.map((r) => (
-                  <li key={`${r.day}-${r.email}`}>
-                    <span className="text-zinc-500">{r.day}</span> · {r.email}
-                    {r.times > 1 ? ` (${r.times}x)` : ""}
-                  </li>
-                ))}
-              </ul>
-            </details>
-          )}
-        </section>
-
-        <section id="sprints" className="rounded-xl border border-zinc-800 bg-zinc-900/50 p-6 space-y-4">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-            <div>
-              <h2 className="text-lg font-semibold text-white">Application Sprints</h2>
-              <p className="text-sm text-zinc-400">
-                {spots.open} of {spots.capacity} spots open. /sprint shows this number; mark a Sprint delivered to free its spot.
-              </p>
-            </div>
-            <form action={setSprintCapacityAction} className="flex items-center gap-2">
-              <input type="hidden" name="key" value={key as string} />
-              <label className="text-sm text-zinc-400" htmlFor="capacity">Spots at once</label>
-              <input id="capacity" name="capacity" type="number" min={0} max={20} defaultValue={spots.capacity} className="w-20 rounded-md border border-zinc-700 bg-zinc-950 px-2 py-1.5 text-sm text-white" />
-              <button type="submit" className="rounded-md bg-zinc-800 px-3 py-1.5 text-sm text-white hover:bg-zinc-700">Save</button>
-            </form>
-          </div>
-          {sprints.length === 0 ? (
-            <p className="text-sm text-zinc-400">No Sprints yet.</p>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm text-left">
-                <thead className="text-zinc-400">
-                  <tr>
-                    <th className="py-2 pr-4 font-medium">Paid</th>
-                    <th className="py-2 pr-4 font-medium">Buyer</th>
-                    <th className="py-2 pr-4 font-medium">Status</th>
-                    <th className="py-2 font-medium"><span className="sr-only">Action</span></th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-zinc-800">
-                  {sprints.map((sp) => (
-                    <tr key={sp.key}>
-                      <td className="py-2 pr-4 text-zinc-400 whitespace-nowrap">{sp.day}</td>
-                      <td className="py-2 pr-4 text-white">{sp.email ?? sp.userId}{sp.name ? <span className="text-zinc-500"> · {sp.name}</span> : null}</td>
-                      <td className="py-2 pr-4 text-zinc-300">{SPRINT_STATUS_LABEL[sp.status]}</td>
-                      <td className="py-2 text-right">
-                        {sp.status !== "delivered" && (
-                          <form action={markSprintDeliveredAction}>
-                            <input type="hidden" name="key" value={key as string} />
-                            <input type="hidden" name="sprint" value={sp.key} />
-                            <button type="submit" className="rounded-md border border-zinc-700 px-2 py-1 text-xs text-zinc-200 hover:bg-zinc-800">Mark delivered</button>
-                          </form>
-                        )}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-          <p className="text-xs text-zinc-500">Intake forms arrive by email and are saved as SPRINT_INTAKE feedback on the buyer&apos;s account.</p>
-        </section>
-
-        <section id="seat-codes" className="rounded-xl border border-zinc-800 bg-zinc-900/50 p-6 space-y-4">
-          <div>
-            <h2 className="text-lg font-semibold text-white">Seat codes</h2>
-            <p className="text-sm text-zinc-400">
-              One code, many people: each redeems at work-ly.in/redeem?code=… for Pro on their own account. Paid packs make their
-              own code; make one here for a free trial pass or a deal closed by email.
-            </p>
-          </div>
-          {newCode && (
-            <p className="rounded-md border border-green-500/40 bg-green-500/10 p-3 text-sm text-green-300">
-              New code: <span className="font-mono font-semibold text-white select-all">{newCode}</span> · link:{" "}
-              <span className="select-all">{`${BUSINESS.url}/redeem?code=${newCode}`}</span>
-            </p>
-          )}
-          <form action={createSeatCodeAction} className="flex flex-col gap-2 sm:flex-row sm:items-end">
-            <input type="hidden" name="key" value={key as string} />
-            <label className="flex flex-col gap-1 text-xs text-zinc-400">
-              Seats
-              <input name="seats" type="number" min={1} max={500} defaultValue={1} className="w-24 rounded-md border border-zinc-700 bg-zinc-950 px-2 py-1.5 text-sm text-white" />
-            </label>
-            <label className="flex flex-col gap-1 text-xs text-zinc-400">
-              Months each
-              <input name="months" type="number" min={1} max={12} defaultValue={3} className="w-24 rounded-md border border-zinc-700 bg-zinc-950 px-2 py-1.5 text-sm text-white" />
-            </label>
-            <label className="flex flex-1 flex-col gap-1 text-xs text-zinc-400">
-              Label (who it&apos;s for)
-              <input name="label" required maxLength={40} placeholder="e.g. coach-trial-jane" className="rounded-md border border-zinc-700 bg-zinc-950 px-2 py-1.5 text-sm text-white placeholder:text-zinc-600" />
-            </label>
-            <button type="submit" className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground">Make code</button>
-          </form>
-          {usage && (
-            <div className="space-y-2 rounded-md border border-zinc-700 bg-zinc-950 p-4">
-              <p className="text-sm font-medium text-white">
-                Usage report for <span className="font-mono">{usage.group}</span> ({usage.label}) - copy it into an email to the program:
-              </p>
-              <textarea
-                readOnly
-                rows={11}
-                className="w-full rounded-md border border-zinc-800 bg-zinc-900 p-3 font-mono text-xs text-zinc-200"
-                defaultValue={seatReportText(usage, "", new Date())}
-              />
-              <p className="text-xs text-zinc-500">
-                Totals only. Tailored resumes and Pro tools are counted from 29 Sep 2026, when this tracking started.
-              </p>
-            </div>
-          )}
-          {seatGroups.length > 0 && (
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm text-left">
-                <thead className="text-zinc-400">
-                  <tr>
-                    <th className="py-2 pr-4 font-medium">Code</th>
-                    <th className="py-2 pr-4 font-medium">Label</th>
-                    <th className="py-2 pr-4 text-right font-medium">Used</th>
-                    <th className="py-2 pr-4 text-right font-medium">Months</th>
-                    <th className="py-2 pr-4 font-medium">Made</th>
-                    <th className="py-2 font-medium"><span className="sr-only">Report</span></th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-zinc-800 tabular-nums">
-                  {seatGroups.map((g) => (
-                    <tr key={g.group}>
-                      <td className="py-2 pr-4 font-mono text-white select-all">{g.group}</td>
-                      <td className="py-2 pr-4 text-zinc-400">{g.label}</td>
-                      <td className="py-2 pr-4 text-right text-zinc-200">
-                        {g.used} / {g.seats}
-                        {g.disabled > 0 ? <span className="text-zinc-500"> ({g.disabled} off)</span> : null}
-                      </td>
-                      <td className="py-2 pr-4 text-right text-zinc-400">{g.months}</td>
-                      <td className="py-2 pr-4 text-zinc-400 whitespace-nowrap">{g.createdAt ? g.createdAt.toLocaleDateString("en-GB") : "-"}</td>
-                      <td className="py-2 text-right">
-                        <a href={`/admin?key=${encodeURIComponent(key as string)}&report=${encodeURIComponent(g.group)}#seat-codes`} className="text-xs text-primary hover:underline">
-                          Usage report
-                        </a>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </section>
-
-        <section className="rounded-xl border border-zinc-800 bg-zinc-900/50 p-6 space-y-3">
-          <div>
-            <h2 className="text-lg font-semibold text-white">Partner payouts ({PARTNER_PERCENT}%)</h2>
-            <p className="text-sm text-zinc-400">
-              Partners sign up at /partners and get work-ly.in/?ref=partner-<em>name</em>. Orders from visitors who first arrived
-              through a link, since 28 Sep. Pay monthly once someone is owed $25 or more.
-            </p>
-          </div>
-          {partners.length === 0 ? (
-            <p className="text-sm text-zinc-400">No partners yet.</p>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead className="text-left text-zinc-400">
-                  <tr>
-                    <th className="py-2 pr-4 font-medium">Partner</th>
-                    <th className="py-2 pr-4 text-right font-medium">Orders</th>
-                    <th className="py-2 pr-4 text-right font-medium">Revenue</th>
-                    <th className="py-2 text-right font-medium">Owed (30%)</th>
-                  </tr>
-                </thead>
-                <tbody className="tabular-nums">
-                  {partners.map((p) => (
-                    <tr key={p.source} className="border-t border-zinc-800">
-                      <td className="py-2 pr-4 text-white">
-                        {p.source.replace(/^partner-/, "")}
-                        {p.email ? <span className="text-zinc-500"> · {p.email}</span> : <span className="text-zinc-500"> · not signed up</span>}
-                      </td>
-                      <td className="py-2 pr-4 text-right">{p.orders}</td>
-                      <td className="py-2 pr-4 text-right">{usd(p.cents)}</td>
-                      <td className="py-2 text-right font-semibold text-white">{usd(Math.round((p.cents * PARTNER_PERCENT) / 100))}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </section>
-
-        <section className="rounded-xl border border-zinc-800 bg-zinc-900/50 p-6 space-y-4">
-          <div className="flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
-            <div>
-              <h2 className="text-lg font-semibold text-white">Paying customers by channel (last 30 days)</h2>
-              <p className="text-sm text-zinc-400">
-                Credited to the first link or site that brought each visitor. Ranked by revenue, not traffic.
-              </p>
-            </div>
-            {funnel && (
-              <p className="text-sm text-zinc-300">
-                Last 7 days: <span className="font-semibold text-white">{funnel.paidLast7} paid</span> ·{" "}
-                <span className="font-semibold text-white">{usd(funnel.revenueLast7Cents)}</span>
-              </p>
-            )}
-          </div>
-          {!funnel ? (
-            <p className="text-sm text-zinc-400">Couldn&apos;t load the channel report.</p>
-          ) : funnel.rows.length === 0 ? (
-            <p className="text-sm text-zinc-400">No tracked visits yet. Share links with ?utm_source=... to start.</p>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead className="text-left text-zinc-400">
-                  <tr>
-                    <th className="py-2 pr-4 font-medium">Channel</th>
-                    <th className="py-2 pr-4 text-right font-medium">Free checks</th>
-                    <th className="py-2 pr-4 text-right font-medium">Signups</th>
-                    <th className="py-2 pr-4 text-right font-medium">Saw offer</th>
-                    <th className="py-2 pr-4 text-right font-medium">Checkouts</th>
-                    <th className="py-2 pr-4 text-right font-medium">Paid</th>
-                    <th className="py-2 pr-4 text-right font-medium">Revenue</th>
-                    <th className="py-2 text-right font-medium">Signup → paid</th>
-                  </tr>
-                </thead>
-                <tbody className="tabular-nums">
-                  {funnel.rows.map((r) => (
-                    <tr key={r.channel} className="border-t border-zinc-800">
-                      <td className="py-2 pr-4 text-white">{r.channel}</td>
-                      <td className="py-2 pr-4 text-right">{r.checks}</td>
-                      <td className="py-2 pr-4 text-right">{r.signups}</td>
-                      <td className="py-2 pr-4 text-right">{r.offers}</td>
-                      <td className="py-2 pr-4 text-right">{r.checkouts}</td>
-                      <td className="py-2 pr-4 text-right font-semibold text-white">{r.paid}</td>
-                      <td className="py-2 pr-4 text-right font-semibold text-white">{usd(r.revenueCents)}</td>
-                      <td className="py-2 text-right">{pct(r.paid, r.signups)}</td>
-                    </tr>
-                  ))}
-                  <tr className="border-t border-zinc-700 font-semibold text-white">
-                    <td className="py-2 pr-4">Total</td>
-                    <td className="py-2 pr-4 text-right">{funnel.totals.checks}</td>
-                    <td className="py-2 pr-4 text-right">{funnel.totals.signups}</td>
-                    <td className="py-2 pr-4 text-right">{funnel.totals.offers}</td>
-                    <td className="py-2 pr-4 text-right">{funnel.totals.checkouts}</td>
-                    <td className="py-2 pr-4 text-right">{funnel.totals.paid}</td>
-                    <td className="py-2 pr-4 text-right">{usd(funnel.totals.revenueCents)}</td>
-                    <td className="py-2 text-right">{pct(funnel.totals.paid, funnel.totals.signups)}</td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-          )}
-        </section>
-
-        <section className="rounded-xl border border-zinc-800 bg-zinc-900/50 p-6 space-y-4">
-          <div>
-            <h2 className="text-lg font-semibold text-white">Refund requests</h2>
-            <p className="text-sm text-zinc-400">
-              Before refunding in Polar: a first purchase qualifies within {BUSINESS.refundDays} days while the buyer has used
-              fewer than {BUSINESS.refundUsageLimit} Pro AI tools.
-            </p>
-          </div>
-          <form method="get" className="flex flex-col gap-2 sm:flex-row">
-            <input type="hidden" name="key" value={key as string} />
-            <input
-              name="refund"
-              type="email"
-              defaultValue={lookupEmail}
-              placeholder="Buyer's email"
-              className="flex-1 rounded-md border border-zinc-700 bg-zinc-950 px-3 py-2 text-sm text-white placeholder:text-zinc-500"
-            />
-            <button type="submit" className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground">
-              Check
-            </button>
-          </form>
-          {lookup && (
-            <p className="rounded-md border border-zinc-700 bg-zinc-950 p-3 text-sm text-zinc-200">
-              <span className="font-medium text-white">{lookup.email}:</span> {lookup.verdict}
-            </p>
-          )}
-          {refundRows.length > 0 && (
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm text-left">
-                <thead className="text-xs text-zinc-400 uppercase border-b border-zinc-800">
-                  <tr>
-                    <th className="py-2 pr-4 font-medium">Buyer</th>
-                    <th className="py-2 pr-4 font-medium">Plan</th>
-                    <th className="py-2 pr-4 font-medium">Pro AI tools used</th>
-                    <th className="py-2 pr-4 font-medium">Window ends</th>
-                    <th className="py-2 font-medium">Refund?</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-zinc-800">
-                  {refundRows.map((r) => {
-                    const open = new Date(r.until).getTime() > Date.now();
-                    const ok = open && Number(r.used) < BUSINESS.refundUsageLimit;
-                    return (
-                      <tr key={r.email as string}>
-                        <td className="py-2 pr-4 text-white">{r.email}</td>
-                        <td className="py-2 pr-4 text-zinc-400">{r.proPlan ?? "-"}</td>
-                        <td className="py-2 pr-4 tabular-nums text-zinc-300">
-                          {r.used} / {BUSINESS.refundUsageLimit}
-                        </td>
-                        <td className="py-2 pr-4 text-zinc-400 whitespace-nowrap">
-                          {new Date(r.until).toLocaleDateString("en-GB")}
-                        </td>
-                        <td className="py-2">
-                          {ok ? (
-                            <Badge className="bg-green-500/15 text-green-400 border-0">Eligible</Badge>
-                          ) : (
-                            <Badge variant="outline" className="text-zinc-400 border-zinc-700">
-                              {open ? "Used too much" : "Window closed"}
-                            </Badge>
-                          )}
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </section>
-
-        <section id="how-pro" className="rounded-xl border border-zinc-800 bg-zinc-900/50 p-6 space-y-3">
-          <div>
-            <h2 className="text-lg font-semibold text-white">How people got Pro</h2>
-            <p className="text-sm text-zinc-400">
-              Every account with Pro now, or that paid before. The user list below shows each person&apos;s source and code.
-            </p>
-          </div>
-          {proRows.length === 0 ? (
-            <p className="text-sm text-zinc-400">No Pro accounts yet.</p>
-          ) : (
-            <table className="w-full text-sm">
-              <tbody className="tabular-nums">
-                {PRO_SOURCE_ORDER.filter((k) => proCounts.get(k)).map((k) => (
-                  <tr key={k} className="border-t border-zinc-800">
-                    <td className="py-2 pr-4 text-white">{PRO_SOURCE_TITLE[k]}</td>
-                    <td className="py-2 text-right font-semibold text-white">{proCounts.get(k)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
-        </section>
-
-        <div className="rounded-xl border border-zinc-800 bg-zinc-900/50 overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm text-left">
-              <thead className="text-xs text-zinc-400 uppercase bg-zinc-900 border-b border-zinc-800">
-                <tr>
-                  <th className="px-6 py-4 font-medium">User</th>
-                  <th className="px-6 py-4 font-medium">Joined</th>
-                  <th className="px-6 py-4 font-medium">Target Role</th>
-                  <th className="px-6 py-4 font-medium">Resume</th>
-                  <th className="px-6 py-4 font-medium">Jobs checked</th>
-                  <th className="px-6 py-4 font-medium">Pathways</th>
-                  <th className="px-6 py-4 font-medium">Pro, and how</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-zinc-800">
-                {users.map((u) => (
-                  <tr key={u.id} className="hover:bg-zinc-800/50 transition-colors">
-                    <td className="px-6 py-4">
-                      <div className="font-medium text-white">
-                        {u.email}{" "}
-                        {isDisposableEmail(u.email) && (
-                          <span
-                            className="ml-1 rounded bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-amber-400"
-                            title="A temporary inbox: no Pro trial, and emails to it won't reach anyone."
-                          >
-                            Throwaway email
-                          </span>
-                        )}{" "}
-                        <a
-                          href={`/admin?key=${encodeURIComponent(key as string)}&to=${encodeURIComponent(u.email)}#outbox`}
-                          className="ml-1 text-xs font-normal text-primary hover:underline"
-                        >
-                          Email
-                        </a>
-                      </div>
-                      {u.name && <div className="text-zinc-500 text-xs mt-0.5">{u.name}</div>}
-                    </td>
-                    <td className="px-6 py-4 text-zinc-400 whitespace-nowrap">
-                      {new Date(u.createdAt).toLocaleDateString()}
-                    </td>
-                    <td className="px-6 py-4">
-                      {u.target_role ? (
-                        <span className="text-zinc-300">{u.target_role}</span>
+                  <div className="grid gap-6 lg:grid-cols-5">
+                    <Panel className="lg:col-span-3" title="From sign-up to paying" description="Every account, and how far it got. The small number is the share that made it from the step before.">
+                      <FunnelBars
+                        steps={[
+                          { label: "Signed up", value: overview.funnel.signedUp },
+                          { label: "Added a resume", value: overview.funnel.addedResume },
+                          { label: "Checked a job", value: overview.funnel.checkedJob },
+                          { label: "Tried Pro", value: overview.funnel.triedPro },
+                          { label: "Paid", value: overview.funnel.paid },
+                        ]}
+                      />
+                    </Panel>
+                    <Panel className="lg:col-span-2" title="Where the time goes" description="Active time per feature, everyone, last 180 days.">
+                      {interest.totals.length === 0 ? (
+                        <Empty>Fills in as people use Work-ly after this deploy.</Empty>
                       ) : (
-                        <span className="text-zinc-600 italic">None set</span>
+                        <BarList
+                          items={interest.totals.slice(0, 8).map((t) => ({
+                            label: FEATURES[t.key].label,
+                            value: t.secs,
+                            display: timeLabel(t.secs),
+                            sub: `${t.people} ${t.people === 1 ? "person" : "people"}`,
+                          }))}
+                        />
                       )}
-                    </td>
-                    <td className="px-6 py-4 text-zinc-300">{Number(u.resumes) > 0 ? "Yes" : <span className="text-zinc-600">No</span>}</td>
-                    <td className="px-6 py-4 text-zinc-300 whitespace-nowrap">
-                      {Number(u.jobs_checked)}
-                      {u.last_check && (
-                        <span className="text-zinc-500 text-xs"> · last {new Date(u.last_check).toLocaleDateString("en-GB")}</span>
-                      )}
-                    </td>
-                    <td className="px-6 py-4">
-                      <div className="flex items-center gap-1.5">
-                        <Activity className="size-3 text-zinc-500" />
-                        <span className="text-zinc-300">{u.pathways_count}</span>
+                    </Panel>
+                  </div>
+
+                  <Panel title="When people use Work-ly" description="Active time by weekday and hour, in each person's own time zone. Darker is quieter; hover a square for minutes.">
+                    {engagement.hours.flat().some((v) => v > 0) ? (
+                      <div className="overflow-x-auto">
+                        <HeatGrid grid={engagement.hours} label="Active time by weekday and hour" />
                       </div>
-                    </td>
-                    <td className="px-6 py-4">
-                      {(() => {
-                        const src = toSource(u);
-                        const active = src.kind !== "free" && src.kind !== "expired";
+                    ) : (
+                      <Empty>Fills in as people use Work-ly after this deploy.</Empty>
+                    )}
+                  </Panel>
+                </>
+              ),
+            },
+            {
+              id: "leads",
+              label: "Leads",
+              badge: warmLeads || null,
+              anchors: ["interest-leads", "interest"],
+              content: (
+                <>
+                  <section id="interest-leads" className="scroll-mt-20 space-y-4 rounded-2xl bg-zinc-900/60 p-5 ring-1 ring-white/[0.06] sm:p-6">
+                    <div className="flex flex-col gap-1">
+                      <h2 className="text-[15px] font-semibold tracking-tight text-white">Leads by interest</h2>
+                      <p className="mt-1 max-w-3xl text-[13px] leading-relaxed text-zinc-400">
+                        Everyone not paying yet, closest to paying first: Pro clicks and an unfinished checkout count most, then time in
+                        Pro tools, fading after two weeks away. Open one to see everything they used and an email about the feature they
+                        use most. Nothing goes out until you press Send.
+                      </p>
+                    </div>
+                    <InterestLeads
+                      adminKey={key as string}
+                      present={present}
+                      items={interestLeads.map((l) => ({
+                        userId: l.userId,
+                        email: m(l.email),
+                        standing: l.standing,
+                        score: l.score,
+                        lastSeen: l.lastSeen,
+                        checkoutOpen: l.checkoutOpen,
+                        uses: l.uses,
+                        top: l.top?.key ?? null,
+                        draft: present && l.top ? interestEmail({ firstName: null, feature: l.top.key, triedPro: l.top.upgrades > 0 }) : l.draft,
+                        sentFor: l.sentFor,
+                        optedOut: l.optedOut,
+                      }))}
+                    />
+                  </section>
+                  <section id="interest" className="scroll-mt-20 space-y-4 rounded-2xl bg-zinc-900/60 p-5 ring-1 ring-white/[0.06] sm:p-6">
+                    <div className="flex flex-col gap-1">
+                      <h2 className="text-[15px] font-semibold tracking-tight text-white">What people use</h2>
+                      <p className="mt-1 max-w-3xl text-[13px] leading-relaxed text-zinc-400">
+                        Active time on each feature (counted only while the tab is open and someone is using it), and how often a locked
+                        Pro button there opened the upgrade window. Everyone except you, last 180 days.
+                      </p>
+                    </div>
+                    {interest.totals.length === 0 ? (
+                      <p className="mt-1 max-w-3xl text-[13px] leading-relaxed text-zinc-400">Nothing recorded yet. It fills in as people use Work-ly after this deploy.</p>
+                    ) : (
+                      <div className="overflow-x-auto">
+                        <table className="w-full text-sm">
+                          <thead className="text-xs text-zinc-500">
+                            <tr>
+                              <th className="py-1.5 text-left font-medium">Feature</th>
+                              <th className="py-1.5 text-right font-medium">People</th>
+                              <th className="py-1.5 text-right font-medium">Time</th>
+                              <th className="py-1.5 text-right font-medium">Pro clicks</th>
+                            </tr>
+                          </thead>
+                          <tbody className="text-zinc-300">
+                            {interest.totals.map((t) => (
+                              <tr key={t.key} className="border-t border-zinc-800/60">
+                                <td className="py-1.5">
+                                  {FEATURES[t.key].label}
+                                  {FEATURES[t.key].access !== "free" && <span className="ml-1.5 text-[10px] uppercase tracking-wide text-amber-400/80">Pro</span>}
+                                </td>
+                                <td className="py-1.5 text-right tabular-nums">{t.people}</td>
+                                <td className="py-1.5 text-right tabular-nums">{timeLabel(t.secs)}</td>
+                                <td className="py-1.5 text-right tabular-nums">{t.upgrades || ""}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    )}
+                  </section>
+                </>
+              ),
+            },
+            {
+              id: "emails",
+              label: "Emails",
+              anchors: ["interest-rules", "founding-ten", "outbox"],
+              content: (
+                <>
+                  <section id="interest-rules" className="scroll-mt-20 space-y-4 rounded-2xl bg-zinc-900/60 p-5 ring-1 ring-white/[0.06] sm:p-6">
+                    <div className="flex flex-col gap-1">
+                      <h2 className="text-[15px] font-semibold tracking-tight text-white">Automatic emails</h2>
+                      <p className="mt-1 max-w-3xl text-[13px] leading-relaxed text-zinc-400">
+                        One email per Pro feature, sent once a day by the lifecycle run to people who keep reaching for it. All start
+                        off: read each one, and switch it on only if you&apos;re happy with the wording. Each person gets at most one of
+                        these every {RULE_GAP_DAYS} days and never the same one twice; at most {RULE_DAILY_CAP} a day, inside your
+                        outbox limit, with an unsubscribe link. Sent to: {RULE_TRIGGER_TEXT.charAt(0).toLowerCase() + RULE_TRIGGER_TEXT.slice(1)}.
+                      </p>
+                    </div>
+                    <ul className="flex flex-col gap-2">
+                      {ruleFeatures.map((feature) => {
+                        const on = interest.approved.has(feature);
+                        const sample = interestEmail({ firstName: "Priya", feature, triedPro: true });
+                        const matches = ruleMatches(feature);
                         return (
-                          <div className="flex flex-col gap-1">
-                            {active ? (
-                              <Badge variant="default" className="w-fit bg-primary/20 text-primary hover:bg-primary/30 border-0">Pro</Badge>
-                            ) : (
-                              <Badge variant="outline" className="w-fit text-zinc-500 border-zinc-700">Free</Badge>
-                            )}
-                            {src.kind !== "free" && (
-                              <span className="text-xs text-zinc-400 whitespace-nowrap">
-                                {src.label}
-                                {src.detail ? <span className="text-zinc-500"> · {src.detail}</span> : null}
+                          <li key={feature} className="rounded-lg border border-zinc-800 bg-zinc-900/60 px-4 py-3">
+                            <div className="flex flex-wrap items-center gap-3">
+                              <span className={`rounded-md px-2 py-0.5 text-xs font-medium ${on ? "bg-emerald-500/15 text-emerald-300" : "bg-zinc-700/60 text-zinc-300"}`}>
+                                {on ? "On" : "Off"}
                               </span>
+                              <span className="min-w-0 flex-1 text-sm text-white">{FEATURES[feature].label}</span>
+                              <span className="text-xs text-zinc-500">
+                                {matches} {matches === 1 ? "person matches" : "people match"} now
+                              </span>
+                              <form action={setInterestRuleAction}>
+                                <input type="hidden" name="key" value={key as string} />
+                                <input type="hidden" name="feature" value={feature} />
+                                <input type="hidden" name="on" value={on ? "0" : "1"} />
+                                <button
+                                  type="submit"
+                                  className={`rounded-md px-3 py-1.5 text-xs font-medium ${on ? "border border-zinc-700 text-zinc-300" : "bg-primary text-primary-foreground"}`}
+                                >
+                                  {on ? "Switch off" : "Approve wording and switch on"}
+                                </button>
+                              </form>
+                            </div>
+                            {sample && (
+                              <details className="mt-2">
+                                <summary className="cursor-pointer text-xs text-zinc-400">Read the email</summary>
+                                <div className="mt-2 rounded-md border border-zinc-800 bg-zinc-950 p-3 text-sm text-zinc-300">
+                                  <p className="font-medium text-white">{sample.subject}</p>
+                                  <p className="mt-2 whitespace-pre-line leading-relaxed">{sample.body}</p>
+                                </div>
+                              </details>
                             )}
-                          </div>
+                          </li>
                         );
-                      })()}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          {users.length === 50 && (
-            <div className="p-4 border-t border-zinc-800 text-center">
-              <a href={`/admin?key=${key}&page=${page + 1}`} className="text-sm text-primary hover:underline">
-                Load Next 50 Users →
-              </a>
-            </div>
-          )}
-        </div>
+                      })}
+                    </ul>
+                  </section>
+                  <section id="founding-ten" className="scroll-mt-20 space-y-4 rounded-2xl bg-zinc-900/60 p-5 ring-1 ring-white/[0.06] sm:p-6">
+                    <div className="flex flex-col gap-1">
+                      <h2 className="text-[15px] font-semibold tracking-tight text-white">Founding ten: personal emails</h2>
+                      <p className="mt-1 max-w-3xl text-[13px] leading-relaxed text-zinc-400">
+                        Free accounts worth a personal note, hottest first, each with an email already written from what they did. Open
+                        one, read it, edit if you like, press Send. {sentToday} of {OUTREACH_DAILY_CAP} sent today; aim for 15-20 a day
+                        and answer every reply the same day.
+                        {queue.offer ? "" : " No founding offer is live in Polar, so the emails don't mention one."}
+                      </p>
+                      <p className="text-xs text-zinc-500">
+                        {HEAT_ORDER.map((h) => `${HEAT_LABEL[h]}: ${queue.rows.filter((r) => r.heat === h).length}`).join(" · ")}
+                      </p>
+                    </div>
+                    {present ? (
+                      <p className="text-sm text-zinc-500">Names, addresses and drafts are hidden while presenting.</p>
+                    ) : (
+                      <FoundingTenQueue
+                      adminKey={key as string}
+                      items={queue.rows.map((r) => ({ ...r, signedUp: r.signedUp.toISOString() }))}
+                    />
+                    )}
+                  </section>
+                  {!present && (
+                    <>
+                  <section id="outbox" className="scroll-mt-20 space-y-4 rounded-2xl bg-zinc-900/60 p-5 ring-1 ring-white/[0.06] sm:p-6">
+                    <div>
+                      <h2 className="text-[15px] font-semibold tracking-tight text-white">Email someone</h2>
+                      <p className="mt-1 max-w-3xl text-[13px] leading-relaxed text-zinc-400">
+                        One personal email at a time, from advitya@work-ly.in through Resend. {sentToday} of {OUTREACH_DAILY_CAP} sent today.
+                        Use &quot;Email&quot; next to anyone in the Users tab to fill in their address.
+                      </p>
+                    </div>
+                    <OutboxForm adminKey={key as string} initialTo={emailTo} addressOk={addressLooksComplete(BUSINESS.address)} />
+                    {sentRecently.length > 0 && (
+                      <details className="text-sm text-zinc-400">
+                        <summary className="cursor-pointer text-zinc-300">Sent recently ({sentRecently.length})</summary>
+                        <ul className="mt-2 space-y-1">
+                          {sentRecently.map((r) => (
+                            <li key={`${r.day}-${m(r.email)}`}>
+                              <span className="text-zinc-500">{r.day}</span> · {m(r.email)}
+                              {r.times > 1 ? ` (${r.times}x)` : ""}
+                            </li>
+                          ))}
+                        </ul>
+                      </details>
+                    )}
+                  </section>
+                    </>
+                  )}
+                </>
+              ),
+            },
+            {
+              id: "revenue",
+              label: "Revenue",
+              anchors: ["how-pro", "channels", "partners", "refunds"],
+              content: (
+                <>
+                  <section className="scroll-mt-20 space-y-4 rounded-2xl bg-zinc-900/60 p-5 ring-1 ring-white/[0.06] sm:p-6">
+                    <div className="flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
+                      <div>
+                        <h2 className="text-[15px] font-semibold tracking-tight text-white">Revenue vs {dollars(PLAN_GOAL_USD)} by 31 Dec</h2>
+                        <p className="mt-1 max-w-3xl text-[13px] leading-relaxed text-zinc-400">
+                          Paid orders since 28 Sep minus refunds, before {BUSINESS.paymentProvider}&apos;s fees.
+                          {plan.week ? ` Week ${plan.week.week}: ${plan.week.job}.` : ""} {plan.daysLeft} days left.
+                        </p>
+                      </div>
+                      <p className="text-3xl font-bold tabular-nums text-white">{usd(Math.round(plan.bankedUsd * 100))}</p>
+                    </div>
+                    <div className="h-3 w-full overflow-hidden rounded-full bg-zinc-800" role="img" aria-label={`${plan.goalPct}% of the goal`}>
+                      <div className="h-full rounded-full bg-primary" style={{ width: `${Math.max(1, plan.goalPct)}%` }} />
+                    </div>
+                    <div className="grid gap-3 text-sm sm:grid-cols-3">
+                      <p className="rounded-md border border-zinc-800 bg-zinc-950 p-3 text-zinc-300">
+                        Plan says today: <span className="font-semibold text-white">{dollars(plan.targetTodayUsd)}</span>
+                      </p>
+                      <p className="rounded-md border border-zinc-800 bg-zinc-950 p-3 text-zinc-300">
+                        {plan.aheadUsd >= 0 ? "Ahead by " : "Behind by "}
+                        <span className={plan.aheadUsd >= 0 ? "font-semibold text-green-400" : "font-semibold text-amber-400"}>
+                          {dollars(Math.abs(plan.aheadUsd))}
+                        </span>
+                      </p>
+                      <p className="rounded-md border border-zinc-800 bg-zinc-950 p-3 text-zinc-300">
+                        Checkpoint 30 Nov: <span className="font-semibold text-white">{dollars(PLAN_CHECKPOINT.usd)}</span>
+                        {revenue && revenue.refundedCents > 0 ? ` · refunds ${usd(revenue.refundedCents)}` : ""}
+                      </p>
+                    </div>
+                    {sales && (
+                      <div className="overflow-x-auto">
+                        <table className="w-full text-sm">
+                          <thead className="text-left text-zinc-400">
+                            <tr>
+                              <th className="py-2 pr-4 font-medium">Sold since 28 Sep</th>
+                              <th className="py-2 pr-4 text-right font-medium">Orders</th>
+                              <th className="py-2 text-right font-medium">Revenue</th>
+                            </tr>
+                          </thead>
+                          <tbody className="tabular-nums">
+                            <tr className="border-t border-zinc-800">
+                              <td className="py-2 pr-4 text-white">Pro plans (Monthly, 3-Month, Yearly)</td>
+                              <td className="py-2 pr-4 text-right">{Math.max(0, (revenue?.orders ?? 0) - offerOrders)}</td>
+                              <td className="py-2 text-right">{usd(Math.max(0, (revenue?.paidCents ?? 0) - offerCents))}</td>
+                            </tr>
+                            {OFFER_KEYS.map((k) => (
+                              <tr key={k} className="border-t border-zinc-800">
+                                <td className="py-2 pr-4 text-white">
+                                  {OFFERS[k].name} <span className="text-zinc-500">({OFFERS[k].price})</span>
+                                </td>
+                                <td className="py-2 pr-4 text-right">{sales[k].orders}</td>
+                                <td className="py-2 text-right">{usd(sales[k].cents)}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    )}
+                  </section>
+                  <section id="channels" className="scroll-mt-20 space-y-4 rounded-2xl bg-zinc-900/60 p-5 ring-1 ring-white/[0.06] sm:p-6">
+                    <div className="flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
+                      <div>
+                        <h2 className="text-[15px] font-semibold tracking-tight text-white">Paying customers by channel (last 30 days)</h2>
+                        <p className="mt-1 max-w-3xl text-[13px] leading-relaxed text-zinc-400">
+                          Credited to the first link or site that brought each visitor. Ranked by revenue, not traffic.
+                        </p>
+                      </div>
+                      {funnel && (
+                        <p className="text-sm text-zinc-300">
+                          Last 7 days: <span className="font-semibold text-white">{funnel.paidLast7} paid</span> ·{" "}
+                          <span className="font-semibold text-white">{usd(funnel.revenueLast7Cents)}</span>
+                        </p>
+                      )}
+                    </div>
+                    {!funnel ? (
+                      <p className="mt-1 max-w-3xl text-[13px] leading-relaxed text-zinc-400">Couldn&apos;t load the channel report.</p>
+                    ) : funnel.rows.length === 0 ? (
+                      <p className="mt-1 max-w-3xl text-[13px] leading-relaxed text-zinc-400">No tracked visits yet. Share links with ?utm_source=... to start.</p>
+                    ) : (
+                      <div className="overflow-x-auto">
+                        <table className="w-full text-sm">
+                          <thead className="text-left text-zinc-400">
+                            <tr>
+                              <th className="py-2 pr-4 font-medium">Channel</th>
+                              <th className="py-2 pr-4 text-right font-medium">Free checks</th>
+                              <th className="py-2 pr-4 text-right font-medium">Signups</th>
+                              <th className="py-2 pr-4 text-right font-medium">Saw offer</th>
+                              <th className="py-2 pr-4 text-right font-medium">Checkouts</th>
+                              <th className="py-2 pr-4 text-right font-medium">Paid</th>
+                              <th className="py-2 pr-4 text-right font-medium">Revenue</th>
+                              <th className="py-2 text-right font-medium">Signup → paid</th>
+                            </tr>
+                          </thead>
+                          <tbody className="tabular-nums">
+                            {funnel.rows.map((r) => (
+                              <tr key={r.channel} className="border-t border-zinc-800">
+                                <td className="py-2 pr-4 text-white">{r.channel}</td>
+                                <td className="py-2 pr-4 text-right">{r.checks}</td>
+                                <td className="py-2 pr-4 text-right">{r.signups}</td>
+                                <td className="py-2 pr-4 text-right">{r.offers}</td>
+                                <td className="py-2 pr-4 text-right">{r.checkouts}</td>
+                                <td className="py-2 pr-4 text-right font-semibold text-white">{r.paid}</td>
+                                <td className="py-2 pr-4 text-right font-semibold text-white">{usd(r.revenueCents)}</td>
+                                <td className="py-2 text-right">{pct(r.paid, r.signups)}</td>
+                              </tr>
+                            ))}
+                            <tr className="border-t border-zinc-700 font-semibold text-white">
+                              <td className="py-2 pr-4">Total</td>
+                              <td className="py-2 pr-4 text-right">{funnel.totals.checks}</td>
+                              <td className="py-2 pr-4 text-right">{funnel.totals.signups}</td>
+                              <td className="py-2 pr-4 text-right">{funnel.totals.offers}</td>
+                              <td className="py-2 pr-4 text-right">{funnel.totals.checkouts}</td>
+                              <td className="py-2 pr-4 text-right">{funnel.totals.paid}</td>
+                              <td className="py-2 pr-4 text-right">{usd(funnel.totals.revenueCents)}</td>
+                              <td className="py-2 text-right">{pct(funnel.totals.paid, funnel.totals.signups)}</td>
+                            </tr>
+                          </tbody>
+                        </table>
+                      </div>
+                    )}
+                  </section>
+                  <div className="grid gap-6 lg:grid-cols-2">
+                  <section id="how-pro" className="scroll-mt-20 space-y-3 rounded-2xl bg-zinc-900/60 p-5 ring-1 ring-white/[0.06] sm:p-6">
+                    <div>
+                      <h2 className="text-[15px] font-semibold tracking-tight text-white">How people got Pro</h2>
+                      <p className="mt-1 max-w-3xl text-[13px] leading-relaxed text-zinc-400">
+                        Every account with Pro now, or that paid before. The Users tab shows each person&apos;s source and code.
+                      </p>
+                    </div>
+                    {proRows.length === 0 ? (
+                      <p className="mt-1 max-w-3xl text-[13px] leading-relaxed text-zinc-400">No Pro accounts yet.</p>
+                    ) : (
+                      <table className="w-full text-sm">
+                        <tbody className="tabular-nums">
+                          {PRO_SOURCE_ORDER.filter((k) => proCounts.get(k)).map((k) => (
+                            <tr key={k} className="border-t border-zinc-800">
+                              <td className="py-2 pr-4 text-white">{PRO_SOURCE_TITLE[k]}</td>
+                              <td className="py-2 text-right font-semibold text-white">{proCounts.get(k)}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    )}
+                  </section>
+                  <section id="partners" className="scroll-mt-20 space-y-3 rounded-2xl bg-zinc-900/60 p-5 ring-1 ring-white/[0.06] sm:p-6">
+                    <div>
+                      <h2 className="text-[15px] font-semibold tracking-tight text-white">Partner payouts ({PARTNER_PERCENT}%)</h2>
+                      <p className="mt-1 max-w-3xl text-[13px] leading-relaxed text-zinc-400">
+                        Partners sign up at /partners and get work-ly.in/?ref=partner-<em>name</em>. Orders from visitors who first arrived
+                        through a link, since 28 Sep. Pay monthly once someone is owed $25 or more.
+                      </p>
+                    </div>
+                    {partners.length === 0 ? (
+                      <p className="mt-1 max-w-3xl text-[13px] leading-relaxed text-zinc-400">No partners yet.</p>
+                    ) : (
+                      <div className="overflow-x-auto">
+                        <table className="w-full text-sm">
+                          <thead className="text-left text-zinc-400">
+                            <tr>
+                              <th className="py-2 pr-4 font-medium">Partner</th>
+                              <th className="py-2 pr-4 text-right font-medium">Orders</th>
+                              <th className="py-2 pr-4 text-right font-medium">Revenue</th>
+                              <th className="py-2 text-right font-medium">Owed (30%)</th>
+                            </tr>
+                          </thead>
+                          <tbody className="tabular-nums">
+                            {partners.map((p) => (
+                              <tr key={p.source} className="border-t border-zinc-800">
+                                <td className="py-2 pr-4 text-white">
+                                  {p.source.replace(/^partner-/, "")}
+                                  {p.email ? <span className="text-zinc-500"> · {m(p.email)}</span> : <span className="text-zinc-500"> · not signed up</span>}
+                                </td>
+                                <td className="py-2 pr-4 text-right">{p.orders}</td>
+                                <td className="py-2 pr-4 text-right">{usd(p.cents)}</td>
+                                <td className="py-2 text-right font-semibold text-white">{usd(Math.round((p.cents * PARTNER_PERCENT) / 100))}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    )}
+                  </section>
+                  </div>
+                  <section id="refunds" className="scroll-mt-20 space-y-4 rounded-2xl bg-zinc-900/60 p-5 ring-1 ring-white/[0.06] sm:p-6">
+                    <div>
+                      <h2 className="text-[15px] font-semibold tracking-tight text-white">Refund requests</h2>
+                      <p className="mt-1 max-w-3xl text-[13px] leading-relaxed text-zinc-400">
+                        Before refunding in Polar: a first purchase qualifies within {BUSINESS.refundDays} days while the buyer has used
+                        fewer than {BUSINESS.refundUsageLimit} Pro AI tools.
+                      </p>
+                    </div>
+                    {!present && (
+                    <form method="get" className="flex flex-col gap-2 sm:flex-row">
+                      <input type="hidden" name="key" value={key as string} />
+                      <input
+                        name="refund"
+                        type="email"
+                        defaultValue={lookupEmail}
+                        placeholder="Buyer's email"
+                        className="flex-1 rounded-md border border-zinc-700 bg-zinc-950 px-3 py-2 text-sm text-white placeholder:text-zinc-500"
+                      />
+                      <button type="submit" className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground">
+                        Check
+                      </button>
+                    </form>
+                    )}
+                    {lookup && !present && (
+                      <p className="rounded-md border border-zinc-700 bg-zinc-950 p-3 text-sm text-zinc-200">
+                        <span className="font-medium text-white">{lookup.email}:</span> {lookup.verdict}
+                      </p>
+                    )}
+                    {refundRows.length > 0 && (
+                      <div className="overflow-x-auto">
+                        <table className="w-full text-sm text-left">
+                          <thead className="text-xs text-zinc-400 uppercase border-b border-zinc-800">
+                            <tr>
+                              <th className="py-2 pr-4 font-medium">Buyer</th>
+                              <th className="py-2 pr-4 font-medium">Plan</th>
+                              <th className="py-2 pr-4 font-medium">Pro AI tools used</th>
+                              <th className="py-2 pr-4 font-medium">Window ends</th>
+                              <th className="py-2 font-medium">Refund?</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-zinc-800">
+                            {refundRows.map((r) => {
+                              const open = new Date(r.until).getTime() > Date.now();
+                              const ok = open && Number(r.used) < BUSINESS.refundUsageLimit;
+                              return (
+                                <tr key={r.email as string}>
+                                  <td className="py-2 pr-4 text-white">{m(String(r.email))}</td>
+                                  <td className="py-2 pr-4 text-zinc-400">{r.proPlan ?? "-"}</td>
+                                  <td className="py-2 pr-4 tabular-nums text-zinc-300">
+                                    {r.used} / {BUSINESS.refundUsageLimit}
+                                  </td>
+                                  <td className="py-2 pr-4 text-zinc-400 whitespace-nowrap">
+                                    {new Date(r.until).toLocaleDateString("en-GB")}
+                                  </td>
+                                  <td className="py-2">
+                                    {ok ? (
+                                      <Badge className="bg-green-500/15 text-green-400 border-0">Eligible</Badge>
+                                    ) : (
+                                      <Badge variant="outline" className="text-zinc-400 border-zinc-700">
+                                        {open ? "Used too much" : "Window closed"}
+                                      </Badge>
+                                    )}
+                                  </td>
+                                </tr>
+                              );
+                            })}
+                          </tbody>
+                        </table>
+                      </div>
+                    )}
+                  </section>
+                </>
+              ),
+            },
+            {
+              id: "tools",
+              label: "Tools",
+              anchors: ["checkout-check", "sprints", "seat-codes"],
+              content: (
+                <>
+                  <section id="checkout-check" className="scroll-mt-20 space-y-4 rounded-2xl bg-zinc-900/60 p-5 ring-1 ring-white/[0.06] sm:p-6">
+                    <div className="flex flex-col gap-1">
+                      <h2 className="text-[15px] font-semibold tracking-tight text-white">Is checkout working?</h2>
+                      <p className="mt-1 max-w-3xl text-[13px] leading-relaxed text-zinc-400">
+                        Opens a real checkout for each plan on your own account (nothing is charged; unpaid checkouts expire) and shows
+                        Polar&apos;s actual answer if one fails.
+                      </p>
+                    </div>
+                    <CheckoutCheck adminKey={key as string} />
+                  </section>
+                  <section id="sprints" className="scroll-mt-20 space-y-4 rounded-2xl bg-zinc-900/60 p-5 ring-1 ring-white/[0.06] sm:p-6">
+                    <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+                      <div>
+                        <h2 className="text-[15px] font-semibold tracking-tight text-white">Application Sprints</h2>
+                        <p className="mt-1 max-w-3xl text-[13px] leading-relaxed text-zinc-400">
+                          {spots.open} of {spots.capacity} spots open. /sprint shows this number; mark a Sprint delivered to free its spot.
+                        </p>
+                      </div>
+                      <form action={setSprintCapacityAction} className="flex items-center gap-2">
+                        <input type="hidden" name="key" value={key as string} />
+                        <label className="text-sm text-zinc-400" htmlFor="capacity">Spots at once</label>
+                        <input id="capacity" name="capacity" type="number" min={0} max={20} defaultValue={spots.capacity} className="w-20 rounded-md border border-zinc-700 bg-zinc-950 px-2 py-1.5 text-sm text-white" />
+                        <button type="submit" className="rounded-md bg-zinc-800 px-3 py-1.5 text-sm text-white hover:bg-zinc-700">Save</button>
+                      </form>
+                    </div>
+                    {sprints.length === 0 ? (
+                      <p className="mt-1 max-w-3xl text-[13px] leading-relaxed text-zinc-400">No Sprints yet.</p>
+                    ) : (
+                      <div className="overflow-x-auto">
+                        <table className="w-full text-sm text-left">
+                          <thead className="text-zinc-400">
+                            <tr>
+                              <th className="py-2 pr-4 font-medium">Paid</th>
+                              <th className="py-2 pr-4 font-medium">Buyer</th>
+                              <th className="py-2 pr-4 font-medium">Status</th>
+                              <th className="py-2 font-medium"><span className="sr-only">Action</span></th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-zinc-800">
+                            {sprints.map((sp) => (
+                              <tr key={sp.key}>
+                                <td className="py-2 pr-4 text-zinc-400 whitespace-nowrap">{sp.day}</td>
+                                <td className="py-2 pr-4 text-white">{present ? m(sp.email ?? "") : (sp.email ?? sp.userId)}{sp.name && !present ? <span className="text-zinc-500"> · {sp.name}</span> : null}</td>
+                                <td className="py-2 pr-4 text-zinc-300">{SPRINT_STATUS_LABEL[sp.status]}</td>
+                                <td className="py-2 text-right">
+                                  {sp.status !== "delivered" && (
+                                    <form action={markSprintDeliveredAction}>
+                                      <input type="hidden" name="key" value={key as string} />
+                                      <input type="hidden" name="sprint" value={sp.key} />
+                                      <button type="submit" className="rounded-md border border-zinc-700 px-2 py-1 text-xs text-zinc-200 hover:bg-zinc-800">Mark delivered</button>
+                                    </form>
+                                  )}
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    )}
+                    <p className="text-xs text-zinc-500">Intake forms arrive by email and are saved as SPRINT_INTAKE feedback on the buyer&apos;s account.</p>
+                  </section>
+                  <section id="seat-codes" className="scroll-mt-20 space-y-4 rounded-2xl bg-zinc-900/60 p-5 ring-1 ring-white/[0.06] sm:p-6">
+                    <div>
+                      <h2 className="text-[15px] font-semibold tracking-tight text-white">Seat codes</h2>
+                      <p className="mt-1 max-w-3xl text-[13px] leading-relaxed text-zinc-400">
+                        One code, many people: each redeems at work-ly.in/redeem?code=… for Pro on their own account. Paid packs make their
+                        own code; make one here for a free trial pass or a deal closed by email.
+                      </p>
+                    </div>
+                    {newCode && (
+                      <p className="rounded-md border border-green-500/40 bg-green-500/10 p-3 text-sm text-green-300">
+                        New code: <span className="font-mono font-semibold text-white select-all">{newCode}</span> · link:{" "}
+                        <span className="select-all">{`${BUSINESS.url}/redeem?code=${newCode}`}</span>
+                      </p>
+                    )}
+                    <form action={createSeatCodeAction} className="flex flex-col gap-2 sm:flex-row sm:items-end">
+                      <input type="hidden" name="key" value={key as string} />
+                      <label className="flex flex-col gap-1 text-xs text-zinc-400">
+                        Seats
+                        <input name="seats" type="number" min={1} max={500} defaultValue={1} className="w-24 rounded-md border border-zinc-700 bg-zinc-950 px-2 py-1.5 text-sm text-white" />
+                      </label>
+                      <label className="flex flex-col gap-1 text-xs text-zinc-400">
+                        Months each
+                        <input name="months" type="number" min={1} max={12} defaultValue={3} className="w-24 rounded-md border border-zinc-700 bg-zinc-950 px-2 py-1.5 text-sm text-white" />
+                      </label>
+                      <label className="flex flex-1 flex-col gap-1 text-xs text-zinc-400">
+                        Label (who it&apos;s for)
+                        <input name="label" required maxLength={40} placeholder="e.g. coach-trial-jane" className="rounded-md border border-zinc-700 bg-zinc-950 px-2 py-1.5 text-sm text-white placeholder:text-zinc-600" />
+                      </label>
+                      <button type="submit" className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground">Make code</button>
+                    </form>
+                    {usage && (
+                      <div className="space-y-2 rounded-md border border-zinc-700 bg-zinc-950 p-4">
+                        <p className="text-sm font-medium text-white">
+                          Usage report for <span className="font-mono">{usage.group}</span> ({usage.label}) - copy it into an email to the program:
+                        </p>
+                        <textarea
+                          readOnly
+                          rows={11}
+                          className="w-full rounded-md border border-zinc-800 bg-zinc-900 p-3 font-mono text-xs text-zinc-200"
+                          defaultValue={seatReportText(usage, "", new Date())}
+                        />
+                        <p className="text-xs text-zinc-500">
+                          Totals only. Tailored resumes and Pro tools are counted from 29 Sep 2026, when this tracking started.
+                        </p>
+                      </div>
+                    )}
+                    {seatGroups.length > 0 && (
+                      <div className="overflow-x-auto">
+                        <table className="w-full text-sm text-left">
+                          <thead className="text-zinc-400">
+                            <tr>
+                              <th className="py-2 pr-4 font-medium">Code</th>
+                              <th className="py-2 pr-4 font-medium">Label</th>
+                              <th className="py-2 pr-4 text-right font-medium">Used</th>
+                              <th className="py-2 pr-4 text-right font-medium">Months</th>
+                              <th className="py-2 pr-4 font-medium">Made</th>
+                              <th className="py-2 font-medium"><span className="sr-only">Report</span></th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-zinc-800 tabular-nums">
+                            {seatGroups.map((g) => (
+                              <tr key={g.group}>
+                                <td className="py-2 pr-4 font-mono text-white select-all">{g.group}</td>
+                                <td className="py-2 pr-4 text-zinc-400">{g.label}</td>
+                                <td className="py-2 pr-4 text-right text-zinc-200">
+                                  {g.used} / {g.seats}
+                                  {g.disabled > 0 ? <span className="text-zinc-500"> ({g.disabled} off)</span> : null}
+                                </td>
+                                <td className="py-2 pr-4 text-right text-zinc-400">{g.months}</td>
+                                <td className="py-2 pr-4 text-zinc-400 whitespace-nowrap">{g.createdAt ? g.createdAt.toLocaleDateString("en-GB") : "-"}</td>
+                                <td className="py-2 text-right">
+                                  <a href={`/admin?key=${encodeURIComponent(key as string)}&report=${encodeURIComponent(g.group)}#seat-codes`} className="text-xs text-primary hover:underline">
+                                    Usage report
+                                  </a>
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    )}
+                  </section>
+                </>
+              ),
+            },
+            {
+              id: "users",
+              label: "Users",
+              badge: Number(total_users) || null,
+              content: (
+                <>
+                  <div id="users" className="scroll-mt-20 overflow-hidden rounded-2xl bg-zinc-900/60 ring-1 ring-white/[0.06]">
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-sm text-left">
+                        <thead className="text-xs text-zinc-400 uppercase bg-zinc-900 border-b border-zinc-800">
+                          <tr>
+                            <th className="px-6 py-4 font-medium">User</th>
+                            <th className="px-6 py-4 font-medium">Joined</th>
+                            <th className="px-6 py-4 font-medium">Target Role</th>
+                            <th className="px-6 py-4 font-medium">Resume</th>
+                            <th className="px-6 py-4 font-medium">Jobs checked</th>
+                            <th className="px-6 py-4 font-medium">Pathways</th>
+                            <th className="px-6 py-4 font-medium">Pro, and how</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-zinc-800">
+                          {users.map((u) => (
+                            <tr key={u.id} className="hover:bg-zinc-800/50 transition-colors">
+                              <td className="px-6 py-4">
+                                <div className="font-medium text-white">
+                                  {m(u.email)}{" "}
+                                  {isDisposableEmail(u.email) && (
+                                    <span
+                                      className="ml-1 rounded bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-amber-400"
+                                      title="A temporary inbox: no Pro trial, and emails to it won't reach anyone."
+                                    >
+                                      Throwaway email
+                                    </span>
+                                  )}{" "}
+                                  {!present && (
+                                  <a
+                                    href={`/admin?key=${encodeURIComponent(key as string)}&to=${encodeURIComponent(u.email)}#outbox`}
+                                    className="ml-1 text-xs font-normal text-primary hover:underline"
+                                  >
+                                    Email
+                                  </a>
+                                  )}
+                                </div>
+                                {u.name && !present && <div className="text-zinc-500 text-xs mt-0.5">{u.name}</div>}
+                              </td>
+                              <td className="px-6 py-4 text-zinc-400 whitespace-nowrap">
+                                {new Date(u.createdAt).toLocaleDateString()}
+                              </td>
+                              <td className="px-6 py-4">
+                                {u.target_role ? (
+                                  <span className="text-zinc-300">{u.target_role}</span>
+                                ) : (
+                                  <span className="text-zinc-600 italic">None set</span>
+                                )}
+                              </td>
+                              <td className="px-6 py-4 text-zinc-300">{Number(u.resumes) > 0 ? "Yes" : <span className="text-zinc-600">No</span>}</td>
+                              <td className="px-6 py-4 text-zinc-300 whitespace-nowrap">
+                                {Number(u.jobs_checked)}
+                                {u.last_check && (
+                                  <span className="text-zinc-500 text-xs"> · last {new Date(u.last_check).toLocaleDateString("en-GB")}</span>
+                                )}
+                              </td>
+                              <td className="px-6 py-4">
+                                <div className="flex items-center gap-1.5">
+                                  <Activity className="size-3 text-zinc-500" />
+                                  <span className="text-zinc-300">{u.pathways_count}</span>
+                                </div>
+                              </td>
+                              <td className="px-6 py-4">
+                                {(() => {
+                                  const src = toSource(u);
+                                  const active = src.kind !== "free" && src.kind !== "expired";
+                                  return (
+                                    <div className="flex flex-col gap-1">
+                                      {active ? (
+                                        <Badge variant="default" className="w-fit bg-primary/20 text-primary hover:bg-primary/30 border-0">Pro</Badge>
+                                      ) : (
+                                        <Badge variant="outline" className="w-fit text-zinc-500 border-zinc-700">Free</Badge>
+                                      )}
+                                      {src.kind !== "free" && (
+                                        <span className="text-xs text-zinc-400 whitespace-nowrap">
+                                          {src.label}
+                                          {src.detail ? <span className="text-zinc-500"> · {src.detail}</span> : null}
+                                        </span>
+                                      )}
+                                    </div>
+                                  );
+                                })()}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                    {users.length === 50 && (
+                      <div className="p-4 border-t border-zinc-800 text-center">
+                        <a href={`/admin?key=${encodeURIComponent(key as string)}&page=${page + 1}#users`} className="text-sm text-primary hover:underline">
+                          Load Next 50 Users →
+                        </a>
+                      </div>
+                    )}
+                  </div>
+                </>
+              ),
+            },
+          ]}
+        />
       </div>
     </div>
   );
+}
+
+function Panel({ title, description, aside, className = "", children }: { title: string; description?: string; aside?: string; className?: string; children: React.ReactNode }) {
+  return (
+    <section className={`flex flex-col gap-4 rounded-2xl bg-zinc-900/60 p-5 ring-1 ring-white/[0.06] sm:p-6 ${className}`}>
+      <header className="flex flex-wrap items-start justify-between gap-2">
+        <div>
+          <h2 className="text-[15px] font-semibold tracking-tight text-white">{title}</h2>
+          {description && <p className="mt-1 max-w-2xl text-[13px] leading-relaxed text-zinc-400">{description}</p>}
+        </div>
+        {aside && <span className="text-xs tabular-nums text-zinc-400">{aside}</span>}
+      </header>
+      {children}
+    </section>
+  );
+}
+
+function Kpi({ label, value, note, children }: { label: string; value: string; note?: string; children?: React.ReactNode }) {
+  return (
+    <div className="flex flex-col gap-1 rounded-2xl bg-zinc-900/60 p-4 ring-1 ring-white/[0.06]">
+      <span className="text-[11px] font-medium uppercase tracking-[0.08em] text-zinc-500">{label}</span>
+      <span className="text-2xl font-semibold tabular-nums tracking-tight text-white">{value}</span>
+      {note && <span className="truncate text-xs text-zinc-400">{note}</span>}
+      {children && <div className="mt-2">{children}</div>}
+    </div>
+  );
+}
+
+function Empty({ children }: { children: React.ReactNode }) {
+  return <p className="rounded-xl border border-dashed border-white/10 px-4 py-8 text-center text-sm text-zinc-500">{children}</p>;
 }
 
 function AdminSignIn({ signedIn }: { signedIn: boolean }) {

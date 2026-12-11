@@ -1,5 +1,6 @@
 "use client";
 
+import { UPGRADE_OPEN_EVENT } from "@/components/activity/activity-tracker";
 import { WorklyLoader } from "@/components/shared/workly-loader";
 import { useEffect, useState } from "react";
 import { Sparkles, CheckCircle2, ArrowRight, Star } from "lucide-react";
@@ -127,7 +128,14 @@ export function UpgradeModal({
   };
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        // Tells the activity tracker a locked Pro button was clicked here.
+        if (next && !open) window.dispatchEvent(new Event(UPGRADE_OPEN_EVENT));
+        setOpen(next);
+      }}
+    >
       <DialogTrigger asChild>
         {children}
       </DialogTrigger>
