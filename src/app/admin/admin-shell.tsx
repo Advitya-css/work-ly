@@ -40,9 +40,9 @@ export function AdminTabs({ tabs }: { tabs: AdminTab[] }) {
   }, [tabs]);
 
   return (
-    <div className="flex flex-col gap-6">
-      <nav className="sticky top-0 z-20 -mx-4 border-b border-white/5 bg-zinc-950/85 px-4 backdrop-blur md:-mx-10 md:px-10" aria-label="Admin sections">
-        <ul className="flex gap-1 overflow-x-auto py-2" role="tablist">
+    <div className="flex flex-col gap-8">
+      <nav className="sticky top-0 z-20 -mx-4 border-b border-border bg-background/90 px-4 backdrop-blur md:-mx-10 md:px-10" aria-label="Admin sections">
+        <ul className="-mb-px flex gap-6 overflow-x-auto" role="tablist">
           {tabs.map((t) => (
             <li key={t.id}>
               <button
@@ -53,19 +53,19 @@ export function AdminTabs({ tabs }: { tabs: AdminTab[] }) {
                   setActive(t.id);
                   history.replaceState(null, "", `${window.location.pathname}${window.location.search}#${t.id}`);
                 }}
-                className={`flex items-center gap-2 whitespace-nowrap rounded-lg px-3.5 py-2 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-zinc-400 ${
-                  active === t.id ? "bg-white/10 text-white" : "text-zinc-400 hover:bg-white/5 hover:text-zinc-200"
+                className={`flex items-center gap-1.5 whitespace-nowrap border-b-2 py-3 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-ring ${
+                  active === t.id ? "border-primary font-semibold text-foreground" : "border-transparent text-muted-foreground hover:text-foreground"
                 }`}
               >
                 {t.label}
-                {t.badge ? <span className="rounded-full bg-white/10 px-1.5 text-[11px] tabular-nums text-zinc-300">{t.badge}</span> : null}
+                {t.badge ? <span className="tabular-nums text-muted-foreground">{t.badge}</span> : null}
               </button>
             </li>
           ))}
         </ul>
       </nav>
       {tabs.map((t) => (
-        <div key={t.id} role="tabpanel" hidden={active !== t.id} className="flex flex-col gap-6">
+        <div key={t.id} role="tabpanel" hidden={active !== t.id} className="flex flex-col gap-8">
           {t.content}
         </div>
       ))}
@@ -83,13 +83,13 @@ export function PresentToggle({ on }: { on: boolean }) {
         document.cookie = `${PRESENT_COOKIE}=${on ? "" : "1"}; path=/admin; max-age=${on ? 0 : 60 * 60 * 12}; samesite=strict; secure`;
         router.refresh();
       }}
-      className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-sm font-medium transition-colors ${
-        on ? "bg-emerald-500/15 text-emerald-300 ring-1 ring-emerald-500/30" : "bg-white/5 text-zinc-300 ring-1 ring-white/10 hover:bg-white/10"
+      className={`inline-flex h-9 items-center gap-2 rounded-lg border px-3.5 text-sm font-medium transition-colors ${
+        on ? "border-primary/40 bg-accent text-accent-foreground" : "border-border bg-card text-foreground hover:bg-muted"
       }`}
       title={on ? "Emails and names are hidden. Click to show them again." : "Hide every email and name, for showing this page to someone."}
     >
       {on ? <EyeOff className="size-4" aria-hidden /> : <Eye className="size-4" aria-hidden />}
-      {on ? "Presenting: details hidden" : "Present"}
+      {on ? "Presenting · details hidden" : "Present"}
     </button>
   );
 }

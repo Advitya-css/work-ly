@@ -50,10 +50,10 @@ export function AdminClientActions({ adminKey }: { adminKey: string }) {
         variant="outline" 
         onClick={handleGenerateCodes} 
         disabled={loadingCodes || codesGenerated}
-        className="bg-zinc-900 border-zinc-700 text-zinc-100 hover:bg-zinc-800"
+        className=""
       >
         {loadingCodes ? <Loader2 className="size-4 animate-spin mr-2" /> : 
-         codesGenerated ? <Check className="size-4 text-green-500 mr-2" /> : 
+         codesGenerated ? <Check className="size-4 text-success mr-2" /> : 
          <Key className="size-4 mr-2" />}
         {codesGenerated ? "Generated 20 Codes" : "Generate Beta Codes"}
       </Button>
@@ -61,7 +61,7 @@ export function AdminClientActions({ adminKey }: { adminKey: string }) {
       <Button 
         onClick={handleExportEmails} 
         disabled={downloading}
-        className="bg-white text-black hover:bg-zinc-200"
+        className=""
       >
         {downloading ? <Loader2 className="size-4 animate-spin mr-2" /> : <Download className="size-4 mr-2" />}
         Export Emails (CSV)

@@ -21,9 +21,9 @@ export function CheckoutCheck({ adminKey }: { adminKey: string }) {
         <ul className="flex flex-col gap-1.5 text-sm">
           {rows.map((r) => (
             <li key={r.label} className="flex gap-2">
-              <span className={r.ok ? "text-emerald-400" : "text-rose-400"}>{r.ok ? "OK" : "FAIL"}</span>
-              <span className="shrink-0 font-medium text-white">{r.label}</span>
-              <span className="text-zinc-400">{r.note}</span>
+              <span className={r.ok ? "text-success" : "text-destructive"}>{r.ok ? "OK" : "FAIL"}</span>
+              <span className="shrink-0 font-medium text-foreground">{r.label}</span>
+              <span className="text-muted-foreground">{r.note}</span>
             </li>
           ))}
         </ul>

@@ -12,12 +12,12 @@ import { sendOutreachAction } from "./actions";
 export function OutboxForm({ adminKey, initialTo, addressOk }: { adminKey: string; initialTo: string; addressOk: boolean }) {
   const [state, action, pending] = useActionState(sendOutreachAction, null);
   const [kind, setKind] = useState<"user" | "cold">("user");
-  const input = "rounded-md border border-zinc-700 bg-zinc-950 px-3 py-2 text-sm text-white placeholder:text-zinc-600";
+  const input = "rounded-md border border-border bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground";
 
   return (
     <form action={action} key={state?.sent ?? "form"} className="flex flex-col gap-3">
       <input type="hidden" name="key" value={adminKey} />
-      <div className="flex flex-wrap gap-4 text-sm text-zinc-300">
+      <div className="flex flex-wrap gap-4 text-sm text-foreground/80">
         <label className="flex items-center gap-2">
           <input type="radio" name="kind" value="user" checked={kind === "user"} onChange={() => setKind("user")} />
           Someone who signed up
@@ -28,7 +28,7 @@ export function OutboxForm({ adminKey, initialTo, addressOk }: { adminKey: strin
         </label>
       </div>
       {kind === "cold" && !addressOk && (
-        <p className="rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-xs text-amber-300">
+        <p className="rounded-md border border-warning/30 bg-warning/10 p-3 text-xs text-warning">
           First emails to businesses should carry your full postal address (US anti-spam law). The site only has a city right
           now: add the street address to BUSINESS.address in src/lib/business.ts before sending these.
         </p>
@@ -43,7 +43,7 @@ export function OutboxForm({ adminKey, initialTo, addressOk }: { adminKey: strin
         placeholder={"Hi Jane,\n\n...\n\nAdvitya"}
         className={`${input} font-sans leading-relaxed`}
       />
-      <p className="text-xs text-zinc-500">
+      <p className="text-xs text-muted-foreground">
         Sent from advitya@work-ly.in; replies come to your inbox. A footer is added automatically:{" "}
         {kind === "user" ? "an unsubscribe link" : "your name, address and \"reply no and I won't write again\""}.
       </p>
@@ -51,13 +51,13 @@ export function OutboxForm({ adminKey, initialTo, addressOk }: { adminKey: strin
         <button type="submit" disabled={pending} className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground disabled:opacity-60">
           {pending ? "Sending…" : "Send this email"}
         </button>
-        <label className="flex items-center gap-2 text-xs text-zinc-400">
+        <label className="flex items-center gap-2 text-xs text-muted-foreground">
           <input type="checkbox" name="repeat" /> send again anyway (already emailed today)
         </label>
       </div>
-      {state?.sent && <p className="text-sm text-green-400">Sent to {state.sent}.</p>}
+      {state?.sent && <p className="text-sm text-success">Sent to {state.sent}.</p>}
       {state?.error && (
-        <p role="alert" className="text-sm text-amber-400">
+        <p role="alert" className="text-sm text-warning">
           {state.error}
         </p>
       )}
