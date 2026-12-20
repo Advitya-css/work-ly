@@ -135,12 +135,14 @@ export function isPppCountry(code: string | null | undefined, customCsv?: string
 
 /**
  * Polar applies one discount per checkout.
- * Priority: active sale on that plan -> the largest percentage between
- * founding, PPP and student (ties go to PPP, then student, then founding).
+ * Priority: a sale on that one plan -> otherwise the largest percentage
+ * between an every-plan sale, founding, PPP and student (ties go to the
+ * sale, then PPP, then student, then founding).
  */
 export function pickBestDiscount(params: {
   plan: "monthly" | "quarterly" | "yearly";
-  sale: { plan: string; discountId: string } | null;
+  /** A one-plan sale always wins on its plan; an every-plan ("all") percentage sale competes on size, winning ties. */
+  sale: { plan: string; discountId: string; percentOff?: number | null } | null;
   founding: { discountId: string; percentOff: number } | null;
   ppp: { discountId: string; percentOff: number } | null;
   student?: { discountId: string; percentOff: number } | null;
@@ -148,7 +150,10 @@ export function pickBestDiscount(params: {
   if (params.sale && params.sale.plan === params.plan) {
     return { discountId: params.sale.discountId, kind: "sale" };
   }
+  const allSale = params.sale && params.sale.plan === "all" ? params.sale : null;
+  if (allSale && allSale.percentOff == null) return { discountId: allSale.discountId, kind: "sale" };
   const options = [
+    allSale ? { discountId: allSale.discountId, percentOff: allSale.percentOff as number, kind: "sale" as const } : null,
     params.ppp ? { ...params.ppp, kind: "ppp" as const } : null,
     params.student ? { ...params.student, kind: "student" as const } : null,
     params.founding ? { ...params.founding, kind: "founding" as const } : null,

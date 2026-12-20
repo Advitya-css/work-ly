@@ -37,3 +37,16 @@ describe("founding ten emails", () => {
     expect(draftEmail({ ...base, resumes: 1 }, offer).body).not.toMatch(/% off/);
   });
 });
+
+describe("founding ten drafts during a sale", () => {
+  it("mention the sale instead of the founding offer", async () => {
+    const { draftEmail } = await import("@/lib/founding-ten-core");
+    const line = "New Year: every Pro plan is 40% off until Fri 15 Jan, taken off automatically at checkout: work-ly.in/pricing";
+    const d = draftEmail(
+      { name: "Sam Lee", email: "sam@x.com", checkoutOpen: true, hadTrial: false, jobsChecked: 2, resumes: 1, lastJob: null },
+      { percentOff: 40, forLife: false, spotsLeft: null, monthlyPrice: "", saleLine: line },
+    );
+    expect(d.body).toContain(line);
+    expect(d.body).not.toContain("first 10 paying members");
+  });
+});

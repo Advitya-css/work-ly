@@ -19,8 +19,8 @@ export function SaleBanner({
   href?: string | null;
   className?: string;
 }) {
-  const plan = sale ? PAID_PLANS.find((p) => p.interval === sale.plan) : null;
-  if (!sale || !plan) return null;
+  const plan = sale && sale.plan !== "all" ? PAID_PLANS.find((p) => p.interval === sale.plan) : null;
+  if (!sale || (sale.plan !== "all" && !plan)) return null;
   const body = (
     <>
       <span className="min-w-0 text-balance">

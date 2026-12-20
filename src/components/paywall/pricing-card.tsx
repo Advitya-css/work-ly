@@ -10,7 +10,7 @@ import { PAID_PLANS, type PaidPlan } from "@/lib/pricing";
 import { BUSINESS, GUARANTEE, RECOMMENDED_BADGE } from "@/lib/business";
 import { getFoundingOfferAction, getPppContextAction, getSaleAction } from "@/lib/payments/founding-actions";
 import { foundingSummary, type PublicFoundingOffer } from "@/lib/payments/founding-core";
-import { saleEndDay, salePriceCents, type PublicSale } from "@/lib/payments/sale-core";
+import { saleAmount, saleEndDay, salePriceCents, shownDiscount, type PublicSale } from "@/lib/payments/sale-core";
 import { formatDisplayPrice, type PublicPppContext } from "@/lib/payments/ppp-core";
 
 type Plan = PaidPlan;
@@ -56,7 +56,7 @@ export function PricingCard() {
         </p>
         {sale && (
           <p className="mx-auto mt-3 max-w-xl rounded-lg border border-primary/30 bg-primary/10 px-3 py-2 text-sm text-foreground">
-            <span className="font-semibold">{sale.name}:</span> applied automatically at checkout until {saleEndDay(sale.endsAt)}.
+            <span className="font-semibold">{sale.name}:</span> {sale.plan === "all" ? `${saleAmount(sale)} every plan, ` : ""}applied automatically at checkout until {saleEndDay(sale.endsAt)}.
           </p>
         )}
         {founding && pppPct === 0 && (
@@ -64,7 +64,7 @@ export function PricingCard() {
             <span className="font-semibold">Founding members:</span> {foundingSummary(founding, { forWhom: false })}. Applied automatically at checkout.
           </p>
         )}
-        {ppp?.offer && pppPct > 0 && (
+        {ppp?.offer && pppPct > 0 && !(sale?.plan === "all" && sale.percentOff != null && sale.percentOff >= pppPct) && (
           <p className="mx-auto mt-3 max-w-xl rounded-lg border border-primary/30 bg-primary/10 px-3 py-2 text-sm text-foreground">
             <span className="font-semibold">Regional pricing ({ppp.countryName}):</span> {ppp.offer.percentOff}% off applied automatically at checkout.
           </p>
@@ -108,11 +108,13 @@ function PlanCard({
   displayCountry: string | null;
   sale: PublicSale | null;
 }) {
-  const isSalePlan = sale?.plan === plan.interval;
-  const activeUsd = isSalePlan
+  // One discount per plan, the one checkout will apply (sale-core shownDiscount).
+  const shown = shownDiscount(sale, plan.interval, pppPct);
+  const isSalePlan = shown === "sale";
+  const activeUsd = isSalePlan && sale
     ? salePriceCents(plan.priceUsd, sale) / 100
     : plan.priceUsd;
-  const pct = isSalePlan ? 0 : pppPct;
+  const pct = shown === "ppp" ? pppPct : 0;
   const current = formatDisplayPrice(activeUsd, pct, displayCountry);
   const full = formatDisplayPrice(plan.compareAt ? Number(plan.compareAt.replace(/[^0-9.]/g, "")) : plan.priceUsd, 0, displayCountry);
   const showCompareAt = Boolean(plan.compareAt) || pct > 0 || isSalePlan;

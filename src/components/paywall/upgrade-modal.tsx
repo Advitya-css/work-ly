@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { createPolarCheckout } from "@/lib/payments/polar";
 import { getFoundingOfferAction, getPppContextAction, getSaleAction } from "@/lib/payments/founding-actions";
-import { formatCents, saleEndDay, salePriceCents, type PublicSale } from "@/lib/payments/sale-core";
+import { formatCents, saleAmount, saleEndDay, salePriceCents, shownDiscount, type PublicSale } from "@/lib/payments/sale-core";
 import { PAID_PLANS } from "@/lib/pricing";
 
 const planFor = (interval: string) => PAID_PLANS.find((p) => p.interval === interval);
@@ -158,9 +158,11 @@ export function UpgradeModal({
           {preview}
           {sale && (
             <p className="rounded-lg border border-primary/30 bg-primary/10 px-3 py-2 text-sm text-foreground">
-              <span className="font-semibold">{sale.name}:</span> the {planFor(sale.plan)?.name ?? "plan"} is{" "}
-              {formatCents(salePriceCents(planFor(sale.plan)?.priceUsd ?? 0, sale))} until {saleEndDay(sale.endsAt)}. Applied
-              automatically at checkout.
+              <span className="font-semibold">{sale.name}:</span>{" "}
+              {sale.plan === "all"
+                ? `${saleAmount(sale)} every plan until ${saleEndDay(sale.endsAt)}.`
+                : `the ${planFor(sale.plan)?.name ?? "plan"} is ${formatCents(salePriceCents(planFor(sale.plan)?.priceUsd ?? 0, sale))} until ${saleEndDay(sale.endsAt)}.`}{" "}
+              Applied automatically at checkout.
             </p>
           )}
           {founding && (
@@ -169,7 +171,7 @@ export function UpgradeModal({
               Applied automatically at checkout.
             </p>
           )}
-          {ppp?.offer && (!founding || ppp.offer.percentOff >= founding.percentOff) && (
+          {ppp?.offer && (!founding || ppp.offer.percentOff >= founding.percentOff) && !(sale?.plan === "all" && sale.percentOff != null && sale.percentOff >= ppp.offer.percentOff) && (
             <p className="rounded-lg border border-primary/30 bg-primary/10 px-3 py-2 text-sm text-foreground">
               <span className="font-semibold">Regional pricing ({ppp.countryName}):</span> {ppp.offer.percentOff}% off
               applied automatically at checkout.
@@ -196,19 +198,27 @@ export function UpgradeModal({
           </ul>
 
           {(() => {
-            const pppPct = ppp?.offer && (!founding || ppp.offer.percentOff >= founding.percentOff) ? ppp.offer.percentOff : 0;
+            const regionalPct = ppp?.offer && (!founding || ppp.offer.percentOff >= founding.percentOff) ? ppp.offer.percentOff : 0;
             const displayCountry = ppp?.displayCountryCode ?? ppp?.countryCode ?? null;
-            const monthly = formatDisplayPrice(19.99, pppPct, displayCountry);
-            const quarterly = formatDisplayPrice(49.99, pppPct, displayCountry);
-            const quarterlyPerMo = formatDisplayPrice(16.67, pppPct, displayCountry);
-            const yearlyUsd =
-              sale?.plan === "yearly"
-                ? salePriceCents(planFor("yearly")?.priceUsd ?? 149.99, sale) / 100
-                : 149.99;
-            const yearly = formatDisplayPrice(yearlyUsd, sale?.plan === "yearly" ? 0 : pppPct, displayCountry);
+            // Each plan shows the one discount checkout will apply to it:
+            // the sale, or regional pricing when that's bigger.
+            const priceFor = (plan: "monthly" | "quarterly" | "yearly", usd: number) => {
+              const shown = shownDiscount(sale, plan, regionalPct);
+              return shown === "sale" && sale
+                ? { price: formatDisplayPrice(salePriceCents(usd, sale) / 100, 0, displayCountry), cut: true }
+                : { price: formatDisplayPrice(usd, shown === "ppp" ? regionalPct : 0, displayCountry), cut: shown === "ppp" };
+            };
+            const m = priceFor("monthly", 19.99);
+            const q = priceFor("quarterly", 49.99);
+            const y = priceFor("yearly", 149.99);
+            const monthly = m.price;
+            const quarterly = q.price;
+            const quarterlyPerMo = formatDisplayPrice(Number((quarterly.usd.replace(/[^0-9.]/g, "") || "49.99")) / 3, 0, displayCountry);
+            const yearly = y.price;
+            const yearlyCut = y.cut;
             const monthlyFull = formatDisplayPrice(19.99, 0, displayCountry);
             const quarterlyFull = formatDisplayPrice(49.99, 0, displayCountry);
-            const yearlyFull = formatDisplayPrice(sale?.plan === "yearly" ? 149.99 : 240, 0, displayCountry);
+            const yearlyFull = formatDisplayPrice(yearlyCut ? 149.99 : 240, 0, displayCountry);
             return (
           <div className="flex flex-col gap-2">
             {/* Monthly */}
@@ -222,7 +232,7 @@ export function UpgradeModal({
               </div>
               <div className="flex flex-col items-end">
                 <div className="flex items-baseline gap-1.5">
-                  {pppPct > 0 && <span className="text-xs text-muted-foreground line-through">{monthlyFull.primary}</span>}
+                  {m.cut && <span className="text-xs text-muted-foreground line-through">{monthlyFull.primary}</span>}
                   <span className="font-bold text-foreground">{monthly.primary}<span className="text-xs font-normal text-muted-foreground">/mo</span></span>
                 </div>
                 {monthly.isLocalCurrency && <span className="text-[11px] text-muted-foreground">{monthly.usd}/mo</span>}
@@ -243,7 +253,7 @@ export function UpgradeModal({
               </div>
               <div className="flex flex-col items-end mt-1">
                 <div className="flex items-baseline gap-1.5">
-                  {pppPct > 0 && <span className="text-xs text-muted-foreground line-through">{quarterlyFull.primary}</span>}
+                  {q.cut && <span className="text-xs text-muted-foreground line-through">{quarterlyFull.primary}</span>}
                   <span className="font-bold text-foreground">{quarterly.primary}</span>
                 </div>
                 <span className="text-xs font-medium text-primary">
@@ -264,12 +274,12 @@ export function UpgradeModal({
               <div className="flex flex-col items-end">
                 <div className="flex items-baseline gap-1.5">
                   <span className="text-xs text-muted-foreground line-through">
-                    {sale?.plan === "yearly" || pppPct > 0 ? formatDisplayPrice(149.99, 0, displayCountry).primary : yearlyFull.primary}
+                    {yearlyFull.primary}
                   </span>
                   <span className="font-bold text-foreground">{yearly.primary}</span>
                 </div>
                 <span className="text-xs font-medium text-green-600">
-                  {pppPct > 0 && sale?.plan !== "yearly" ? `Save ${pppPct}%` : "Save 37%"}
+                  {yearlyCut ? `Save ${Math.round((1 - Number(yearly.usd.replace(/[^0-9.]/g, "")) / 149.99) * 100)}%` : "Save 37%"}
                   {yearly.isLocalCurrency ? ` · ${yearly.usd}` : ""}
                 </span>
               </div>

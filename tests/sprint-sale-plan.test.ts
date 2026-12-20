@@ -97,3 +97,27 @@ describe("funnel report", () => {
     expect(report.rows.map((r) => r.channel)).toEqual(["reddit"]);
   });
 });
+
+describe("an every-plan sale", () => {
+  const sale = { name: "New Year", plan: "all" as const, percentOff: 40, amountOffCents: null, startsAt: null, endsAt: "2026-01-16T00:00:00.000Z" };
+  it("reads SALE_PLAN=all and applies to every plan", async () => {
+    const { salePlan, saleApplies } = await import("@/lib/payments/sale-core");
+    expect(salePlan("all")).toBe("all");
+    expect(salePlan(" ALL ")).toBe("all");
+    expect(salePlan(undefined)).toBe("yearly");
+    expect(saleApplies(sale, "monthly")).toBe(true);
+    expect(saleApplies({ plan: "yearly" }, "monthly")).toBe(false);
+  });
+  it("says what it is in one line", () => {
+    expect(saleLine(sale)).toBe("New Year: 40% off every Pro plan until Thu 15 Jan");
+    expect(salePriceCents(49.99, sale)).toBe(2999);
+  });
+  it("shows whichever discount checkout will apply", async () => {
+    const { shownDiscount } = await import("@/lib/payments/sale-core");
+    expect(shownDiscount(sale, "quarterly", 0)).toBe("sale");
+    expect(shownDiscount(sale, "quarterly", 60)).toBe("ppp");
+    expect(shownDiscount(sale, "quarterly", 40)).toBe("sale");
+    expect(shownDiscount({ ...sale, plan: "yearly" }, "yearly", 60)).toBe("sale");
+    expect(shownDiscount({ ...sale, plan: "yearly" }, "monthly", 0)).toBeNull();
+  });
+});

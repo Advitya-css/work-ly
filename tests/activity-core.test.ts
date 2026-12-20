@@ -151,3 +151,12 @@ describe("the admin charts' data", () => {
     expect(maskEmail("nonsense")).toBe("•••");
   });
 });
+
+describe("interest emails during a sale", () => {
+  it("end with the live offer instead of the plain pricing link", () => {
+    const line = "New Year: every Pro plan is 40% off until Fri 15 Jan, taken off automatically at checkout: work-ly.in/pricing";
+    const d = interestEmail({ firstName: "Priya", feature: "letter", triedPro: false, offerLine: line })!;
+    expect(d.body).toContain(line);
+    expect(d.body).not.toContain("If you'd like to try Pro");
+  });
+});

@@ -63,10 +63,13 @@ export interface OfferForEmail {
   spotsLeft: number | null;
   /** "$9.99", Monthly at the founding price. */
   monthlyPrice: string;
+  /** A live sale's sentence (sale-core saleEmailLine), used instead of the founding offer. */
+  saleLine?: string;
 }
 
 function offerLines(offer: OfferForEmail | null): string {
   if (!offer) return "";
+  if (offer.saleLine) return `\n\n${offer.saleLine}`;
   const spots = offer.spotsLeft != null ? ` (${offer.spotsLeft} left)` : "";
   const what = offer.forLife
     ? `${offer.percentOff}% off for life${spots}: ${offer.monthlyPrice} a month for as long as you stay`

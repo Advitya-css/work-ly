@@ -4,6 +4,8 @@ import { pool } from "@/lib/db/pool";
 import { isDisposableEmail } from "@/lib/disposable-email";
 import { BUSINESS } from "@/lib/business";
 import { getFoundingOffer } from "@/lib/payments/founding";
+import { getSale } from "@/lib/payments/sale";
+import { saleEmailLine } from "@/lib/payments/sale-core";
 import { discountedPrice } from "@/lib/payments/founding-core";
 import { PAID_PLANS } from "@/lib/pricing";
 import { HEAT_ORDER, draftEmail, heatOf, type Draft, type Heat, type OfferForEmail, type Signals } from "@/lib/founding-ten-core";
@@ -24,10 +26,14 @@ export interface QueueRow {
  * newest first within each.
  */
 export async function foundingTenQueue(limit = 60): Promise<{ rows: QueueRow[]; offer: OfferForEmail | null }> {
-  const founding = await getFoundingOffer().catch(() => null);
+  const [founding, sale] = await Promise.all([getFoundingOffer().catch(() => null), getSale().catch(() => null)]);
   const monthly = PAID_PLANS.find((p) => p.interval === "monthly");
-  const offer: OfferForEmail | null =
-    founding && monthly
+  // A live sale is what the emails mention (it's what checkout applies);
+  // otherwise the founding offer, when there is one.
+  const salePlan = sale && sale.plan !== "all" ? PAID_PLANS.find((p) => p.interval === sale.plan) : null;
+  const offer: OfferForEmail | null = sale
+    ? { percentOff: sale.percentOff ?? 0, forLife: false, spotsLeft: null, monthlyPrice: "", saleLine: saleEmailLine(sale, salePlan) }
+    : founding && monthly
       ? {
           percentOff: founding.percentOff,
           forLife: founding.duration === "forever",

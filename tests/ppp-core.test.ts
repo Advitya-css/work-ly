@@ -59,6 +59,15 @@ describe("regional PPP", () => {
     expect(pickBestDiscount({ plan: "yearly", sale: { plan: "yearly", discountId: "disc_sale" }, founding: null, ppp: null, student })).toEqual({ discountId: "disc_sale", kind: "sale" });
   });
 
+  it("lets an every-plan sale compete on size, and win ties", () => {
+    const sale = { plan: "all", discountId: "disc_ny", percentOff: 40 };
+    expect(pickBestDiscount({ plan: "monthly", sale, founding: null, ppp: null })).toEqual({ discountId: "disc_ny", kind: "sale" });
+    expect(pickBestDiscount({ plan: "quarterly", sale, founding: null, ppp: { discountId: "disc_ppp", percentOff: 60 } })).toEqual({ discountId: "disc_ppp", kind: "ppp" });
+    expect(pickBestDiscount({ plan: "yearly", sale, founding: null, ppp: { discountId: "disc_ppp", percentOff: 40 } })).toEqual({ discountId: "disc_ny", kind: "sale" });
+    expect(pickBestDiscount({ plan: "yearly", sale, founding: null, ppp: null, student: { discountId: "disc_student", percentOff: 50 } })).toEqual({ discountId: "disc_student", kind: "student" });
+    expect(pickBestDiscount({ plan: "yearly", sale: { plan: "all", discountId: "disc_fixed", percentOff: null }, founding: null, ppp: null })).toEqual({ discountId: "disc_fixed", kind: "sale" });
+  });
+
   it("formats local currency display from place and country code", () => {
     expect(countryCodeForPlace("Delhi, India")).toBe("IN");
     expect(countryCodeForPlace("London, UK")).toBe("GB");

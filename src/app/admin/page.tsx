@@ -181,7 +181,7 @@ export default async function AdminDashboard({
   // What people spend their time on, and who looks closest to paying.
   const interest = await loadInterest().catch((e) => {
     console.warn("[workly:admin] interest:", e instanceof Error ? e.message : e);
-    return { leads: [], totals: [], approved: new Set<FeatureKey>() };
+    return { leads: [], totals: [], approved: new Set<FeatureKey>(), offerLine: null };
   });
   const interestLeads = interest.leads.filter((l) => l.standing !== "pro");
   const ruleFeatures = FEATURE_KEYS.filter((k) => hasPitch(k) && FEATURES[k].access !== "free");
@@ -406,7 +406,7 @@ export default async function AdminDashboard({
                         checkoutOpen: l.checkoutOpen,
                         uses: l.uses,
                         top: l.top?.key ?? null,
-                        draft: present && l.top ? interestEmail({ firstName: null, feature: l.top.key, triedPro: l.top.upgrades > 0 }) : l.draft,
+                        draft: present && l.top ? interestEmail({ firstName: null, feature: l.top.key, triedPro: l.top.upgrades > 0, offerLine: interest.offerLine }) : l.draft,
                         sentFor: l.sentFor,
                         optedOut: l.optedOut,
                       }))}
@@ -472,7 +472,7 @@ export default async function AdminDashboard({
                     <ul className="flex flex-col border-t border-border">
                       {ruleFeatures.map((feature) => {
                         const on = interest.approved.has(feature);
-                        const sample = interestEmail({ firstName: "Priya", feature, triedPro: true });
+                        const sample = interestEmail({ firstName: "Priya", feature, triedPro: true, offerLine: interest.offerLine });
                         const matches = ruleMatches(feature);
                         return (
                           <li key={feature} className="border-b border-border py-3">
@@ -518,7 +518,7 @@ export default async function AdminDashboard({
                         Free accounts worth a personal note, hottest first, each with an email already written from what they did. Open
                         one, read it, edit if you like, press Send. {sentToday} of {OUTREACH_DAILY_CAP} sent today; aim for 15-20 a day
                         and answer every reply the same day.
-                        {queue.offer ? "" : " No founding offer is live in Polar, so the emails don't mention one."}
+                        {queue.offer?.saleLine ? " The live sale is in every email." : queue.offer ? "" : " No offer is live in Polar, so the emails don't mention one."}
                       </p>
                       <p className="text-xs text-muted-foreground">
                         {HEAT_ORDER.map((h) => `${HEAT_LABEL[h]}: ${queue.rows.filter((r) => r.heat === h).length}`).join(" · ")}

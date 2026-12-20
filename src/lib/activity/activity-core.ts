@@ -386,7 +386,13 @@ export function hasPitch(key: FeatureKey): boolean {
   return PITCH[key] != null;
 }
 
-export function interestEmail(input: { firstName: string | null; feature: FeatureKey; triedPro: boolean }): InterestDraft | null {
+export function interestEmail(input: {
+  firstName: string | null;
+  feature: FeatureKey;
+  triedPro: boolean;
+  /** A live offer's sentence, ending with where to buy (sale-core saleEmailLine). */
+  offerLine?: string | null;
+}): InterestDraft | null {
   const pitch = PITCH[input.feature];
   if (!pitch) return null;
   const hi = `Hi ${input.firstName ?? "there"},`;
@@ -395,7 +401,7 @@ export function interestEmail(input: { firstName: string | null; feature: Featur
     `${hi}\n\nI'm Advitya, I built Work-ly. I noticed ${pitch.did}${tried}, so I wanted to write to you directly.\n\n` +
     `${pitch.pro}\n\n` +
     `Is there something that would make it more useful for you? Just hit reply, I read every one.\n\n` +
-    `If you'd like to try Pro: work-ly.in/pricing\n\nAdvitya\nFounder, Work-ly`;
+    `${input.offerLine?.trim() || "If you'd like to try Pro: work-ly.in/pricing"}\n\nAdvitya\nFounder, Work-ly`;
   return { subject: pitch.subject, body };
 }
 

@@ -5,6 +5,9 @@ import { BUSINESS } from "@/lib/business";
 import { isDisposableEmail } from "@/lib/disposable-email";
 import { firstName } from "@/lib/founding-ten-core";
 import { sendOutreachEmail } from "@/lib/outreach";
+import { getSale } from "@/lib/payments/sale";
+import { saleEmailLine } from "@/lib/payments/sale-core";
+import { PAID_PLANS } from "@/lib/pricing";
 import {
   FEATURE_KEYS,
   RULE_DAILY_CAP,
@@ -130,11 +133,14 @@ function standingOf(r: { isPro: boolean; proPlan: string | null; proUntil: Date 
 }
 
 /** Everyone with recorded activity, ranked by how close they are to paying, plus totals per feature. */
-export async function loadInterest(now: Date = new Date()): Promise<{ leads: Lead[]; totals: FeatureTotals[]; approved: Set<FeatureKey> }> {
-  const [{ rows: actRows }, { rows: sentRows }, approved] = await Promise.all([
+export async function loadInterest(
+  now: Date = new Date(),
+): Promise<{ leads: Lead[]; totals: FeatureTotals[]; approved: Set<FeatureKey>; offerLine: string | null }> {
+  const [{ rows: actRows }, { rows: sentRows }, approved, offerLine] = await Promise.all([
     pool.query<{ key: string; count: number }>(`SELECT key, count FROM rate_limits WHERE key LIKE 'act:%' AND expires_at > now()`),
     pool.query<{ key: string; count: number }>(`SELECT key, count FROM rate_limits WHERE key LIKE 'interest_sent:%'`),
     approvedRules(),
+    liveOfferLine(),
   ]);
   const activity = parseActivityRows(actRows);
   const sent = new Map<string, Set<FeatureKey>>();
@@ -150,7 +156,7 @@ export async function loadInterest(now: Date = new Date()): Promise<{ leads: Lea
   const ids = [...activity.keys()];
   const totals = new Map<FeatureKey, FeatureTotals>(FEATURE_KEYS.map((k) => [k, { key: k, people: 0, secs: 0, upgrades: 0 }]));
   const leads: Lead[] = [];
-  if (ids.length === 0) return { leads, totals: [], approved };
+  if (ids.length === 0) return { leads, totals: [], approved, offerLine };
 
   const { rows: users } = await pool.query(
     `SELECT u.id, u.email, u.name, u."isPro", u."proPlan", u."proUntil",
@@ -184,7 +190,7 @@ export async function loadInterest(now: Date = new Date()): Promise<{ leads: Lea
       checkoutOpen: Boolean(u.checkout_open),
       uses: act.uses,
       top,
-      draft: top ? interestEmail({ firstName: firstName((u.name as string | null) ?? null), feature: top.key, triedPro: top.upgrades > 0 }) : null,
+      draft: top ? interestEmail({ firstName: firstName((u.name as string | null) ?? null), feature: top.key, triedPro: top.upgrades > 0, offerLine }) : null,
       sentFor: [...(sent.get(String(u.id)) ?? [])],
       lastInterestAt: lastSent.get(String(u.id)) ?? null,
       optedOut: Boolean(u.opted_out),
@@ -195,11 +201,20 @@ export async function loadInterest(now: Date = new Date()): Promise<{ leads: Lea
     leads,
     totals: [...totals.values()].filter((t) => t.people > 0).sort((a, b) => b.secs - a.secs),
     approved,
+    offerLine,
   };
 }
 
 // ---------------------------------------------------------------------------
 // Interest emails
+
+/** The live sale as a sentence for the interest emails, or null when there's none. */
+async function liveOfferLine(): Promise<string | null> {
+  const sale = await getSale().catch(() => null);
+  if (!sale) return null;
+  const plan = sale.plan !== "all" ? PAID_PLANS.find((p) => p.interval === sale.plan) : null;
+  return saleEmailLine(sale, plan);
+}
 
 export async function markInterestSent(userId: string, feature: FeatureKey, now: Date = new Date()): Promise<void> {
   await pool.query(
@@ -235,7 +250,8 @@ export async function setRuleApproved(feature: FeatureKey, on: boolean): Promise
  * unsubscribes) as the hand-sent ones.
  */
 export async function runInterestEmails(now: Date = new Date()): Promise<{ sent: number; skipped: number }> {
-  const { leads, approved } = await loadInterest(now);
+  const interest = await loadInterest(now);
+  const { leads, approved } = interest;
   if (approved.size === 0) return { sent: 0, skipped: 0 };
   let sent = 0;
   let skipped = 0;
@@ -256,6 +272,7 @@ export async function runInterestEmails(now: Date = new Date()): Promise<{ sent:
       firstName: firstName(lead.name),
       feature,
       triedPro: (lead.uses.find((u) => u.key === feature)?.upgrades ?? 0) > 0,
+      offerLine: interest.offerLine,
     });
     if (!draft) continue;
     const result = await sendOutreachEmail({ to: lead.email, subject: draft.subject, body: draft.body, kind: "user" });

@@ -11,7 +11,7 @@ import { foundingPriceLine } from "@/lib/payments/founding-core";
 import { FoundingBanner } from "@/components/marketing/founding-banner";
 import { SaleBanner } from "@/components/marketing/sale-banner";
 import { getSale } from "@/lib/payments/sale";
-import { formatCents, saleEndDay, salePriceCents } from "@/lib/payments/sale-core";
+import { formatCents, saleEndDay, salePriceCents, saleApplies } from "@/lib/payments/sale-core";
 
 // The founding offer's spots-left count comes from Polar; refresh it every 5 minutes.
 export const revalidate = 300;
@@ -88,7 +88,7 @@ export default async function PricingPage() {
       featured: Boolean(plan.featured),
       // A sale on this plan replaces the founding price (they never stack).
       founding:
-        sale && sale.plan === plan.interval
+        sale && saleApplies(sale, plan.interval)
           ? `${sale.name}: ${formatCents(salePriceCents(plan.priceUsd, sale))} until ${saleEndDay(sale.endsAt)}`
           : offer
             ? foundingPriceLine(plan, offer)
